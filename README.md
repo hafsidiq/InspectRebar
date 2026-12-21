@@ -1,0 +1,40 @@
+# Inspect 3D
+
+Free Revit add-in (MIT) to look at structural elements and their rebar in 3D. Works with Revit 2025, 2026 and 2027.
+
+## Install
+1. Download `Inspect3D-Setup-vX.Y.Z.exe` from [Releases](https://github.com/hafsidiq/Inspect3D/releases/latest).
+2. Run it. No admin rights are needed. It finds the Revit versions on your computer and ticks them.
+3. Start Revit. The button is on the **Inspect** tab.
+
+Uninstall from Windows Settings → Apps → "Inspect 3D".
+
+## Use
+1. Select columns, beams, floors, walls, foundations or stairs. Selecting a rebar inspects its host. With nothing selected, the tool asks you to pick.
+2. Click **Inspect 3D**. A 3D view `Inspect 3D - <your Revit user name>` opens with a section box around the elements.
+3. In the window:
+   - **Show:** concrete, rebar (Revit Rebar hosted by the elements), surrounding elements.
+   - **Transparency (%):** concrete, rebar, others. Concrete is see-through only while rebar is shown too.
+   - **View:** visual style, detail level, own view or the active 3D view.
+   - Press **Apply** (or Enter) to update the view. **Focus** selects and zooms to the elements.
+4. **Quantities** shows concrete volume (m³), rebar length and weight per diameter (kg), total and kg/m³. Weight = π/4·d²·7850 kg/m³ of the bar type's nominal diameter.
+
+Closing the window removes the temporary isolation and the transparency overrides it made.
+
+## Limits
+- Only Revit Rebar hosted by the elements is read (no Area / Path Reinforcement, no fabric).
+- Elements in linked models are not inspected.
+- The window works on one model at a time.
+
+## Updates
+Once a day the add-in asks GitHub for the latest release. When there is a newer one, the window shows a download link. Nothing is downloaded or installed automatically.
+
+## Build
+```
+dotnet test -c Release
+dotnet publish src/Inspect3D -c Release -o publish
+iscc /DAppVersion=0.1.0 installer\Inspect3D.iss
+```
+Pushing a tag `vX.Y.Z` builds, tests and publishes the installer to GitHub Releases.
+
+Made by the author of [pyRebar](https://github.com/hafsidiq/pyRebar), the paid rebar-modelling extension for Revit.

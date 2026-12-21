@@ -1,0 +1,13 @@
+# Changelog
+
+## [0.1.0] - 2026-12-21
+
+### Added
+- Inspect 3D button (ribbon tab "Inspect") for Revit 2025, 2026 and 2027.
+- Inspect the selected columns, beams, floors, walls, foundations or stairs (or the host of a selected rebar); pick them when nothing is selected.
+- Own 3D view per user (`Inspect 3D - <user>`) with a section box around the elements, or the active 3D view.
+- Layers: concrete, hosted Revit Rebar, surrounding elements. Transparency typed per group, applied with Apply / Enter; concrete is see-through only while rebar is shown.
+- Visual style, detail level, rebar not obscured (Fine detail for solid rebar).
+- Quantities: concrete volume, rebar length and weight per diameter, total and kg/m3, read from the model.
+- Daily update check against GitHub Releases (notification only, nothing is downloaded).
+- Per-user installer (no admin) that finds the installed Revit versions.
