@@ -1,9 +1,13 @@
 # Changelog
 
-## [Unreleased]
+## [0.1.1] - 2026-12-21
 
 ### Added
+- The installer checks GitHub first: when a newer release exists it offers to download and run that one.
 - Formwork found by contact when no PYR_HostId matches (copied / re-created models, other formwork tools): elements touching the concrete faces, in this model or a loaded link wherever it is placed; PYR_Formwork_Area is used when present.
+
+### Fixed
+- Stirrups and ties of pyRebar wireframe now become solid 3D bars (diameter from PYR_Stirrup_Spec).
 
 ## [0.1.0] - 2026-12-21
 
