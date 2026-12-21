@@ -6,6 +6,9 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
     <Version>0.1.0</Version>
+    <Product>Inspect Rebar</Product>
+    <AssemblyTitle>Inspect Rebar</AssemblyTitle>
+    <Description>Free Revit add-in to inspect structural elements, rebar and formwork in 3D</Description>
     <AssemblyName>InspectRebar</AssemblyName>
     <RootNamespace>InspectRebar</RootNamespace>
     <PlatformTarget>x64</PlatformTarget>

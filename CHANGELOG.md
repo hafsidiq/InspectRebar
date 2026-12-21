@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+- Installer option to turn the update check off (settings.ini); README: code signing policy and privacy policy.
+
 ## [0.1.1] - 2026-12-21
 
 ### Added

@@ -27,6 +27,10 @@ DefaultDirName={userappdata}\InspectRebar
 DisableDirPage=yes
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
+VersionInfoProductName=Inspect Rebar
+VersionInfoProductVersion={#AppVersion}
+VersionInfoVersion={#AppVersion}
+VersionInfoDescription=Inspect Rebar installer
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir=..\out
@@ -43,6 +47,7 @@ UninstallDisplayName=Inspect Rebar (Revit add-in)
 Name: "r2025"; Description: "Revit 2025"; Check: HasRevit('2025')
 Name: "r2026"; Description: "Revit 2026"; Check: HasRevit('2026')
 Name: "r2027"; Description: "Revit 2027"; Check: HasRevit('2027')
+Name: "updates"; Description: "Check GitHub for new versions (once a day, sends no personal data)"; GroupDescription: "Updates:"
 
 [Files]
 #define Year "2025"
@@ -51,6 +56,10 @@ Name: "r2027"; Description: "Revit 2027"; Check: HasRevit('2027')
 #include "year.iss"
 #define Year "2027"
 #include "year.iss"
+
+[INI]
+Filename: "{userappdata}\InspectRebar\settings.ini"; Section: "updates"; Key: "check"; String: "1"; Tasks: updates
+Filename: "{userappdata}\InspectRebar\settings.ini"; Section: "updates"; Key: "check"; String: "0"; Tasks: not updates
 
 [UninstallDelete]
 Type: filesandordirs; Name: "{userappdata}\Autodesk\Revit\Addins\2025\InspectRebar"
@@ -155,6 +164,8 @@ var
 begin
   Result := False;
   if HasParam('/SILENT') or HasParam('/VERYSILENT') or HasParam('/NOUPDATECHECK') then Exit;
+  // the user turned update checks off at an earlier install
+  if GetIniString('updates', 'check', '1', ExpandConstant('{userappdata}\InspectRebar\settings.ini')) = '0' then Exit;
   Tag := LatestTag();
   if Tag = '' then Exit;
   Ver := Tag;

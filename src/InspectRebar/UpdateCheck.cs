@@ -23,7 +23,23 @@ public static class UpdateCheck
     private static string StateFile => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "InspectRebar", "update.json");
 
-    public static void Start() => Task.Run(async () =>
+    /// <summary>False when the user turned update checks off (installer option, settings.ini [updates] check=0).</summary>
+    public static bool Enabled
+    {
+        get
+        {
+            try
+            {
+                var ini = Path.Combine(Path.GetDirectoryName(StateFile)!, "settings.ini");
+                return !File.Exists(ini) || !File.ReadAllText(ini).Replace(" ", "").Contains("check=0");
+            }
+            catch (Exception) { return true; }
+        }
+    }
+
+    public static void Start() { if (Enabled) Run0(); }
+
+    private static void Run0() => Task.Run(async () =>
     {
         try { await Run(); }
         catch (Exception) { /* offline or rate-limited: try again tomorrow */ }

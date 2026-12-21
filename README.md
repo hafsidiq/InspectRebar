@@ -35,6 +35,22 @@ Closing the window removes the temporary isolation and the transparency override
 ## Updates
 Once a day the add-in asks GitHub for the latest release. When there is a newer one, the window shows a download link. Nothing is downloaded or installed automatically.
 
+## Code signing policy
+Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+
+- Committers and reviewers: [hafsidiq](https://github.com/hafsidiq)
+- Approvers: [hafsidiq](https://github.com/hafsidiq)
+
+Every release is built from this repository by GitHub Actions (`.github/workflows/release.yml`) and each signing request is approved by hand.
+
+## Privacy policy
+This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.
+
+The only network access is the update check, which you can turn off:
+- **What:** once a day the add-in, and the installer when it starts, read `https://api.github.com/repos/hafsidiq/InspectRebar/releases/latest` to learn the latest version. The request carries no model data or personal data (only the usual HTTP headers, with `InspectRebar/<version>` as user agent). [GitHub's privacy statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement) applies to that request.
+- **Download:** a new installer is downloaded from this repository's GitHub releases only when you click *Update* in the add-in or *Yes* in the installer.
+- **Turn off:** untick *Check GitHub for new versions* when installing, or set `check=0` under `[updates]` in `%APPDATA%\InspectRebar\settings.ini`.
+
 ## Build
 ```
 dotnet test -c Release
