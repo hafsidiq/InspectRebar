@@ -44,7 +44,7 @@ public sealed class InspectCommand : IExternalCommand
     {
         private readonly Document _doc;
         public HostFilter(Document doc) => _doc = doc;
-        public bool AllowElement(Element e) => Inspection.HostOf(_doc, e) is not null;
+        public bool AllowElement(Element e) => Inspection.IsHost(Inspection.HostOf(_doc, e));
         public bool AllowReference(Reference r, XYZ p) => false;
     }
 }

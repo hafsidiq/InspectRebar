@@ -42,15 +42,15 @@ public sealed class InspectWindow : Window
     private InspectSettings _settings = new();
 
     private readonly TextBlock _title, _subtitle, _status;
-    private readonly CheckBox _concrete, _rebar, _surround, _colors, _solid;
-    private readonly TextBox _tConcrete, _tRebar, _tOther;
+    private readonly CheckBox _concrete, _rebar, _formwork, _surround, _colors, _solid;
+    private readonly TextBox _tConcrete, _tRebar, _tFormwork, _tOther;
     private readonly ComboBox _target, _style, _detail;
     private readonly WrapPanel _sets;
-    private readonly TextBlock _cardConcrete, _cardRebar, _cardRatio, _cardCount, _cardCountSub;
-    private readonly DataGrid _perElement, _perBar;
+    private readonly TextBlock _cardConcrete, _cardConcreteSub, _cardRebar, _cardRatio, _cardForm, _cardFormSub;
+    private readonly DataGrid _perElement, _perSet, _perBar, _perForm;
     private readonly TextBox _log;
     private readonly TextBlock _update;
-    private readonly Dictionary<string, CheckBox> _barChecks = new();
+    private readonly Dictionary<string, CheckBox> _setChecks = new();
 
     /// <summary>Show the window for these hosts (reuses the open one).</summary>
     public static void Show(UIApplication app, Inspection ins)
@@ -121,6 +121,7 @@ public sealed class InspectWindow : Window
         var show = new WrapPanel();
         _concrete = Check(show, "Concrete", _settings.ShowConcrete);
         _rebar = Check(show, "Rebar", _settings.ShowRebar);
+        _formwork = Check(show, "Formwork", _settings.ShowFormwork);
         _surround = Check(show, "Surrounding elements", _settings.ShowSurrounding);
         left.Children.Add(Group("Show", show));
 
@@ -129,7 +130,7 @@ public sealed class InspectWindow : Window
         _style = Combo(display, "Visual style", Rules.Styles, _settings.Style);
         _detail = Combo(display, "Detail level", Rules.Details, _settings.Detail);
         var opts = new StackPanel { Margin = new Thickness(108, 4, 0, 0) };
-        _colors = Check(opts, "Color per diameter", _settings.ColorPerBar);
+        _colors = Check(opts, "Color per bar set", _settings.ColorBySet);
         _solid = Check(opts, "Unobscured (solid rebar at Fine)", _settings.RebarSolid);
         display.Children.Add(opts);
         left.Children.Add(Group("Display", display));
@@ -137,6 +138,7 @@ public sealed class InspectWindow : Window
         var transp = new StackPanel();
         _tConcrete = Percent(transp, "Concrete", _settings.ConcreteTransparency);
         _tRebar = Percent(transp, "Rebar", _settings.RebarTransparency);
+        _tFormwork = Percent(transp, "Formwork", _settings.FormworkTransparency);
         _tOther = Percent(transp, "Other elements", _settings.OtherTransparency);
         right.Children.Add(Group("Transparency (%)", transp));
         _sets = new WrapPanel();
@@ -155,20 +157,25 @@ public sealed class InspectWindow : Window
         var cards = new Grid { Margin = new Thickness(0, 0, 0, 10) };
         for (var i = 0; i < 5; i++)
             cards.ColumnDefinitions.Add(i % 2 == 0 ? new ColumnDefinition() : new ColumnDefinition { Width = new GridLength(10) });
-        (_cardConcrete, _) = Card(cards, 0, "Concrete");
+        (_cardConcrete, _cardConcreteSub) = Card(cards, 0, "Concrete");
         (_cardRebar, _cardRatio) = Card(cards, 2, "Rebar");
-        (_cardCount, _cardCountSub) = Card(cards, 4, "Rebar elements");
+        (_cardForm, _cardFormSub) = Card(cards, 4, "Formwork");
         DockPanel.SetDock(cards, Dock.Top);
         body.Children.Add(cards);
 
         // tables
         var tabs = new TabControl { Background = _theme.Panel, BorderBrush = _theme.Border };
-        _perElement = Table(("Element", "Name", false), ("Concrete (m³)", "Volume", true), ("Rebar (kg)", "Kg", true),
-            ("Rebar count", "Count", true), ("kg/m³", "Ratio", true));
-        _perBar = Table(("Bar", "Bar", false), ("Length (m)", "Length", true), ("Weight (kg)", "Kg", true), ("Share", "Share", true));
+        _perElement = Table(("Element", "Name", false), ("Concrete (m³)", "Volume", true), ("Formwork (m²)", "Form", true),
+            ("Rebar (kg)", "Kg", true), ("kg/m³", "Ratio", true), ("m²/m³", "FormRatio", true));
+        _perSet = Table(("Bar set", "Set", false), ("Bar", "Bar", false), ("Count", "Count", true), ("Length (m)", "Length", true), ("Weight (kg)", "Kg", true));
+        _perBar = Table(("Bar", "Bar", false), ("Count", "Count", true), ("Length (m)", "Length", true), ("Weight (kg)", "Kg", true), ("Share", "Share", true));
+        _perForm = Table(("Element", "Name", false), ("Concrete (m³)", "Volume", true), ("Sides (m²)", "Side", true),
+            ("Soffit (m²)", "Bottom", true), ("Other (m²)", "Other", true), ("Total (m²)", "Total", true), ("m²/m³", "Ratio", true));
         _log = new TextBox { IsReadOnly = true, TextWrapping = TextWrapping.Wrap, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, FontFamily = new FontFamily("Consolas"), BorderThickness = new Thickness(0) };
         tabs.Items.Add(new TabItem { Header = "Per element", Content = _perElement });
+        tabs.Items.Add(new TabItem { Header = "Rebar per set", Content = _perSet });
         tabs.Items.Add(new TabItem { Header = "Rebar per diameter", Content = _perBar });
+        tabs.Items.Add(new TabItem { Header = "Formwork & concrete", Content = _perForm });
         tabs.Items.Add(new TabItem { Header = "Log", Content = _log });
         body.Children.Add(tabs);
 
@@ -210,7 +217,8 @@ public sealed class InspectWindow : Window
         (string)((ComboBoxItem)_style.SelectedItem).Tag, (string)((ComboBoxItem)_detail.SelectedItem).Tag,
         (string)((ComboBoxItem)_target.SelectedItem).Tag == "active" ? Target.ActiveView : Target.InspectView,
         _solid.IsChecked == true, _colors.IsChecked == true,
-        _barChecks.Where(p => p.Value.IsChecked != true).Select(p => p.Key).ToList());
+        _setChecks.Where(p => p.Value.IsChecked != true).Select(p => p.Key).ToList(),
+        _formwork.IsChecked == true, Rules.ParsePercent(_tFormwork.Text, _settings.FormworkTransparency));
 
     /// <summary>Open / refresh the view with the current settings.</summary>
     private void Run()
@@ -253,7 +261,7 @@ public sealed class InspectWindow : Window
             Dispatcher.Invoke(() =>
             {
                 _subtitle.Text = $"{ins.Hosts.Count} host · view '{name}' · orbit / zoom the 3D view freely";
-                _status.Text = $"Rebar {ins.Rebar.Count} element(s) · {ins.Bars.Count} diameter(s)"
+                _status.Text = $"Rebar {ins.Bars.Count} element(s) · formwork {ins.Formwork.Count} surface(s)"
                     + (fallback ? " · the active view is not a 3D view: the Inspect Rebar view is used" : "");
             });
         });
@@ -317,51 +325,77 @@ public sealed class InspectWindow : Window
     /// <summary>Header, bar sets, cards and tables from the inspection.</summary>
     private void Fill()
     {
-        var q = _ins.Takeoff;
-        _title.Text = $"Inspect {_ins.Hosts.Count} element(s)";
-        _subtitle.Text = $"{_ins.Hosts.Count} host";
-        _cardConcrete.Text = $"{q.VolumeM3.ToString("0.000", C)} m³";
-        _cardRebar.Text = $"{q.TotalKg.ToString("N1", C)} kg";
-        _cardRatio.Text = $"{q.Ratio.ToString("0.0", C)} kg/m³";
-        _cardCount.Text = _ins.Rebar.Count.ToString(C);
-        _cardCountSub.Text = $"{_ins.Bars.Count} diameter(s)";
+        var ins = _ins;
+        double vol = ins.VolumeM3, kg = ins.Kg, m2 = ins.FormworkM2;
+        string Per(double v) => vol > 0 ? (v / vol).ToString("0.0", C) : "0.0";
+        _title.Text = $"Inspect {ins.Hosts.Count} element(s)";
+        _subtitle.Text = $"{ins.Hosts.Count} host";
+        _cardConcrete.Text = $"{vol.ToString("0.000", C)} m³";
+        _cardConcreteSub.Text = $"{ins.Hosts.Count} element(s)";
+        _cardRebar.Text = $"{kg.ToString("N1", C)} kg";
+        _cardRatio.Text = $"{Per(kg)} kg/m³ · {ins.Bars.Count} bar element(s)";
+        _cardForm.Text = $"{m2.ToString("N2", C)} m²";
+        _cardFormSub.Text = $"{(vol > 0 ? m2 / vol : 0).ToString("0.00", C)} m²/m³";
 
         _sets.Children.Clear();
-        var keep = _settings.HiddenBars ?? Array.Empty<string>();
-        _barChecks.Clear();
-        for (var i = 0; i < _ins.Bars.Count; i++)
+        var off = _settings.HiddenSets ?? Array.Empty<string>();
+        _setChecks.Clear();
+        for (var i = 0; i < ins.Sets.Count; i++)
         {
-            var bar = _ins.Bars[i];
-            var (r, g, b) = Rules.BarColor(i);
+            var set = ins.Sets[i];
+            var (r, g, b) = BarSets.Color(set, i);
             var row = new StackPanel { Orientation = Orientation.Horizontal };
             row.Children.Add(new Rectangle { Width = 10, Height = 10, Fill = new SolidColorBrush(Color.FromRgb(r, g, b)), Margin = new Thickness(0, 0, 5, 0), VerticalAlignment = VerticalAlignment.Center });
-            row.Children.Add(new TextBlock { Text = bar, Foreground = _theme.Text });
-            var check = new CheckBox { Content = row, IsChecked = !keep.Contains(bar), Margin = new Thickness(0, 2, 18, 2), MinWidth = 70 };
-            _barChecks[bar] = check;
+            row.Children.Add(new TextBlock { Text = BarSets.Label(set), Foreground = _theme.Text });
+            var check = new CheckBox { Content = row, IsChecked = !off.Contains(set), Margin = new Thickness(0, 2, 14, 2), Width = 150 };
+            _setChecks[set] = check;
             _sets.Children.Add(check);
         }
-        if (_ins.Bars.Count == 0)
-            _sets.Children.Add(new TextBlock { Text = "No Revit Rebar in these elements.", Foreground = _theme.Muted });
+        if (ins.Sets.Count == 0)
+            _sets.Children.Add(new TextBlock { Text = "No rebar in these elements.", Foreground = _theme.Muted });
 
-        var rows = _ins.Rows.Select(r => new
+        // per element
+        var rows = new List<object>();
+        for (var i = 0; i < ins.Hosts.Count; i++)
         {
-            r.Name, Volume = r.VolumeM3.ToString("0.00", C), Kg = r.Kg.ToString("N2", C), Count = r.RebarCount.ToString(C),
-            Ratio = r.Ratio.ToString("0.00", C),
-        }).ToList();
-        rows.Add(new
-        {
-            Name = "TOTAL", Volume = q.VolumeM3.ToString("0.00", C), Kg = q.TotalKg.ToString("N2", C),
-            Count = _ins.Rebar.Count.ToString(C), Ratio = q.Ratio.ToString("0.00", C),
-        });
+            double v = ins.HostVolumes[i], k = ins.Bars.Where(b => b.Host == i).Sum(b => b.Kg), f = ins.Formwork.Where(x => x.Host == i).Sum(x => x.AreaM2);
+            rows.Add(new { Name = ins.HostNames[i], Volume = v.ToString("0.00", C), Form = f.ToString("0.00", C), Kg = k.ToString("N2", C),
+                Ratio = (v > 0 ? k / v : 0).ToString("0.00", C), FormRatio = (v > 0 ? f / v : 0).ToString("0.00", C) });
+        }
+        rows.Add(new { Name = "TOTAL", Volume = vol.ToString("0.00", C), Form = m2.ToString("0.00", C), Kg = kg.ToString("N2", C),
+            Ratio = (vol > 0 ? kg / vol : 0).ToString("0.00", C), FormRatio = (vol > 0 ? m2 / vol : 0).ToString("0.00", C) });
         _perElement.ItemsSource = rows;
-        var bars = q.PerBar.Select(b => new
-        {
-            b.Bar, Length = b.LengthM.ToString("N1", C), Kg = b.Kg.ToString("N2", C),
-            Share = (q.TotalKg > 0 ? b.Kg / q.TotalKg : 0).ToString("P0", C),
-        }).ToList();
-        bars.Add(new { Bar = "TOTAL", Length = q.PerBar.Sum(b => b.LengthM).ToString("N1", C), Kg = q.TotalKg.ToString("N2", C), Share = q.TotalKg > 0 ? "100 %" : "" });
+
+        // per set
+        var sets = ins.Bars.GroupBy(b => (b.Set, b.Bar))
+            .OrderBy(g => ins.Sets.IndexOf(g.Key.Set)).ThenBy(g => g.Key.Bar.Length).ThenBy(g => g.Key.Bar)
+            .Select(g => (object)new { Set = BarSets.Label(g.Key.Set), g.Key.Bar, Count = g.Count().ToString(C),
+                Length = g.Sum(b => b.LengthM).ToString("N1", C), Kg = g.Sum(b => b.Kg).ToString("N2", C) }).ToList();
+        sets.Add(new { Set = "TOTAL", Bar = "", Count = ins.Bars.Count.ToString(C), Length = ins.Bars.Sum(b => b.LengthM).ToString("N1", C), Kg = kg.ToString("N2", C) });
+        _perSet.ItemsSource = sets;
+
+        // per diameter
+        var bars = ins.Bars.GroupBy(b => b.Bar).OrderBy(g => g.Key == "-" ? 1 : 0).ThenBy(g => g.Key.Length).ThenBy(g => g.Key)
+            .Select(g => (object)new { Bar = g.Key == "-" ? "lines / wireframe" : g.Key, Count = g.Count().ToString(C),
+                Length = g.Sum(b => b.LengthM).ToString("N1", C), Kg = g.Sum(b => b.Kg).ToString("N2", C),
+                Share = (kg > 0 ? g.Sum(b => b.Kg) / kg : 0).ToString("P0", C) }).ToList();
+        bars.Add(new { Bar = "TOTAL", Count = ins.Bars.Count.ToString(C), Length = ins.Bars.Sum(b => b.LengthM).ToString("N1", C), Kg = kg.ToString("N2", C), Share = kg > 0 ? "100 %" : "" });
         _perBar.ItemsSource = bars;
-        _log.Text = string.Join(Environment.NewLine, _ins.Log);
+
+        // formwork & concrete
+        double Kind(int host, Func<string, bool> take) => ins.Formwork.Where(f => (host < 0 || f.Host == host) && take(f.Kind.ToLowerInvariant())).Sum(f => f.AreaM2);
+        bool Side(string k) => k.Contains("sisi") || k.Contains("side");
+        bool Bottom(string k) => k.Contains("bottom") || k.Contains("bawah") || k.Contains("soffit");
+        object FormRow(string name, int host, double v)
+        {
+            double side = Kind(host, Side), bottom = Kind(host, Bottom), all = Kind(host, _ => true);
+            return new { Name = name, Volume = v.ToString("0.00", C), Side = side.ToString("0.00", C), Bottom = bottom.ToString("0.00", C),
+                Other = (all - side - bottom).ToString("0.00", C), Total = all.ToString("0.00", C), Ratio = (v > 0 ? all / v : 0).ToString("0.00", C) };
+        }
+        var forms = Enumerable.Range(0, ins.Hosts.Count).Select(i => FormRow(ins.HostNames[i], i, ins.HostVolumes[i])).ToList();
+        forms.Add(FormRow("TOTAL", -1, vol));
+        _perForm.ItemsSource = forms;
+        _log.Text = string.Join(Environment.NewLine, ins.Log);
     }
 
     // ---- controls ----

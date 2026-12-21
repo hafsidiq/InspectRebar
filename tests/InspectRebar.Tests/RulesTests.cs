@@ -10,7 +10,7 @@ public class RulesTests
     public void ConcreteSeeThroughOnlyWithRebar()
     {
         Assert.Equal(60, Rules.ConcreteTransparency(new InspectSettings()));
-        Assert.Equal(0, Rules.ConcreteTransparency(new InspectSettings(ShowRebar: false)));
+        Assert.Equal(0, Rules.ConcreteTransparency(new InspectSettings(ShowRebar: false, ShowFormwork: false)));
         Assert.Equal(100, Rules.ConcreteTransparency(new InspectSettings(ConcreteTransparency: 140)));
     }
 

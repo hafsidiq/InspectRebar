@@ -6,7 +6,7 @@ using System.Linq;
 namespace InspectRebar.Core;
 
 /// <summary>Layers the window can show.</summary>
-public enum Layer { Concrete, Rebar, Surrounding }
+public enum Layer { Concrete, Rebar, Formwork, Surrounding }
 
 /// <summary>Where the inspection is shown.</summary>
 public enum Target { InspectView, ActiveView }
@@ -16,9 +16,10 @@ public sealed record InspectSettings(
     bool ShowConcrete = true, bool ShowRebar = true, bool ShowSurrounding = true,
     int ConcreteTransparency = 60, int RebarTransparency = 0, int OtherTransparency = 70,
     string Style = "ShadingWithEdges", string Detail = "Fine", Target Target = Target.InspectView,
-    bool RebarSolid = true, bool ColorPerBar = true, IReadOnlyCollection<string>? HiddenBars = null)
+    bool RebarSolid = true, bool ColorBySet = true, IReadOnlyCollection<string>? HiddenSets = null,
+    bool ShowFormwork = true, int FormworkTransparency = 0)
 {
-    public bool BarShown(string bar) => HiddenBars is null || !HiddenBars.Contains(bar);
+    public bool SetShown(string set) => HiddenSets is null || !HiddenSets.Contains(set);
 }
 
 /// <summary>Pure rules of Inspect Rebar (no Revit types), covered by the tests.</summary>
@@ -45,7 +46,7 @@ public static class Rules
 
     /// <summary>Concrete transparency: the typed level while rebar is shown with it, else opaque.</summary>
     public static int ConcreteTransparency(InspectSettings s) =>
-        s.ShowConcrete && s.ShowRebar ? Clamp(s.ConcreteTransparency) : 0;
+        s.ShowConcrete && (s.ShowRebar || s.ShowFormwork) ? Clamp(s.ConcreteTransparency) : 0;
 
     /// <summary>Surface transparency to set as an element override. Revit treats an override of 0 % as
     /// "no override", so a view-wide see-through filter would win: 0 becomes 1 % (looks solid).</summary>
@@ -83,13 +84,14 @@ public static class Rules
     {
         Layer.Concrete => s.ShowConcrete,
         Layer.Rebar => s.ShowRebar,
+        Layer.Formwork => s.ShowFormwork,
         _ => s.ShowSurrounding,
     };
 
     private static List<long> Pick(IReadOnlyDictionary<Layer, List<long>> ids, Func<Layer, bool> take)
     {
         var out_ = new List<long>();
-        foreach (var layer in new[] { Layer.Concrete, Layer.Rebar })
+        foreach (var layer in new[] { Layer.Concrete, Layer.Rebar, Layer.Formwork })
             if (take(layer) && ids.TryGetValue(layer, out var list))
                 foreach (var id in list)
                     if (!out_.Contains(id)) out_.Add(id);

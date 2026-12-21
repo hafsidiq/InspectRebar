@@ -61,24 +61,28 @@ public static class ViewBuilder
         if (view.IsTemporaryHideIsolateActive()) view.DisableTemporaryViewMode(TemporaryViewMode.TemporaryHideIsolate);
         ApplyStyle(view, s);
         var context = ownView && s.ShowSurrounding;
-        var (rebar, rebarOff) = ins.SplitRebar(s);
+        var (bars, barsOff) = ins.SplitBars(s);
+        var rebar = bars.Select(b => b.Id).ToList();
+        var formwork = ins.Formwork.Select(f => f.Id).ToList();
         if (ownView) SetOthers(doc, view, context ? s.OtherTransparency : 0);
         SetTransparency(doc, view, ins.Hosts, Rules.OverrideLevel(Rules.ConcreteTransparency(s), context));
+        SetTransparency(doc, view, formwork, Rules.OverrideLevel(s.FormworkTransparency, context));
         var rebarLevel = Rules.OverrideLevel(s.RebarTransparency, context);
-        var solid = s.ColorPerBar ? SolidFill(doc) : ElementId.InvalidElementId;
-        foreach (var id in rebar)
+        var solid = s.ColorBySet ? SolidFill(doc) : ElementId.InvalidElementId;
+        foreach (var bar in bars)
         {
+            if (doc.GetElement(bar.Id) is null) continue;
             var ogs = new OverrideGraphicSettings();
             ogs.SetSurfaceTransparency(rebarLevel);
-            if (s.ColorPerBar)
+            if (s.ColorBySet)
             {
-                var (r, g, b) = Rules.BarColor(ins.Bars.IndexOf(ins.BarOf[id]));
+                var (r, g, b) = BarSets.Color(bar.Set, ins.Sets.IndexOf(bar.Set));
                 var color = new Color(r, g, b);
                 ogs.SetProjectionLineColor(color);
                 ogs.SetSurfaceForegroundPatternColor(color);
-                ogs.SetSurfaceForegroundPatternId(solid);
+                if (solid != ElementId.InvalidElementId) ogs.SetSurfaceForegroundPatternId(solid);
             }
-            view.SetElementOverrides(id, ogs);
+            view.SetElementOverrides(bar.Id, ogs);
         }
         if (view is View3D v3)
         {
@@ -91,10 +95,11 @@ public static class ViewBuilder
         {
             [Layer.Concrete] = ins.Hosts.Select(i => i.Value).ToList(),
             [Layer.Rebar] = rebar.Select(i => i.Value).ToList(),
+            [Layer.Formwork] = formwork.Select(i => i.Value).ToList(),
         };
         if (Rules.KeepsModel(s) || !ownView)
         {
-            var gone = Present(doc, Rules.Hidden(s, ids).Concat(rebarOff.Select(i => i.Value)));
+            var gone = Present(doc, Rules.Hidden(s, ids).Concat(barsOff.Select(b => b.Id.Value)));
             if (gone.Count > 0) view.HideElementsTemporary(gone);
         }
         else
@@ -106,14 +111,14 @@ public static class ViewBuilder
 
     private static ElementId SolidFill(Document doc) =>
         new FilteredElementCollector(doc).OfClass(typeof(FillPatternElement)).Cast<FillPatternElement>()
-            .First(f => f.GetFillPattern().IsSolidFill).Id;
+            .FirstOrDefault(f => f.GetFillPattern().IsSolidFill)?.Id ?? ElementId.InvalidElementId;
 
     /// <summary>Leave the view as it was: no temporary hide / isolate, no overrides by this tool.</summary>
     public static void Clear(Document doc, View view, Inspection ins, bool ownView)
     {
         if (!view.IsValidObject) return;
         if (view.IsTemporaryHideIsolateActive()) view.DisableTemporaryViewMode(TemporaryViewMode.TemporaryHideIsolate);
-        foreach (var id in ins.Hosts.Concat(ins.Rebar))
+        foreach (var id in ins.Hosts.Concat(ins.Rebar).Concat(ins.Formwork.Select(f => f.Id)))
             if (doc.GetElement(id) is not null) view.SetElementOverrides(id, new OverrideGraphicSettings());
         if (ownView) SetOthers(doc, view, 0);
     }

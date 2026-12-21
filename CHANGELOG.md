@@ -3,6 +3,8 @@
 ## [0.1.0] - 2026-12-21
 
 ### Added
+- Reads pyRebar data: bar sets per part (colour, show / hide), model lines / wireframe output, formwork (layer, transparency, m² and m²/m³).
+- Window laid out like pyRebar's Inspect Element: cards and tabs per element, per set, per diameter, formwork & concrete, log.
 - Inspect Rebar button (ribbon tab "Inspect") for Revit 2025, 2026 and 2027.
 - Inspect the selected columns, beams, floors, walls, foundations or stairs (or the host of a selected rebar); pick them when nothing is selected.
 - Own 3D view per user (`Inspect Rebar - <user>`) with a section box around the elements, or the active 3D view.

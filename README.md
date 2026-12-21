@@ -13,16 +13,22 @@ Uninstall from Windows Settings → Apps → "Inspect Rebar".
 1. Select columns, beams, floors, walls, foundations or stairs. Selecting a rebar inspects its host. With nothing selected, the tool asks you to pick.
 2. Click **Inspect Rebar**. A 3D view `Inspect Rebar - <your Revit user name>` opens with a section box around the elements.
 3. In the window:
-   - **Show:** concrete, rebar (Revit Rebar hosted by the elements), surrounding elements.
+   - **Show:** concrete, rebar, formwork, surrounding elements.
+   - **Bar sets:** main bars, stirrups, ties, top / bottom beam bars, slab and stair sets... each with its colour; untick to hide.
    - **Transparency (%):** concrete, rebar, others. Concrete is see-through only while rebar is shown too.
    - **View:** visual style, detail level, own view or the active 3D view.
    - Press **Apply** (or Enter) to update the view. **Focus** selects and zooms to the elements.
-4. **Quantities** shows concrete volume (m³), rebar length and weight per diameter (kg), total and kg/m³. Weight = π/4·d²·7850 kg/m³ of the bar type's nominal diameter.
+4. **Cards and tabs** (per element, rebar per set, rebar per diameter, formwork & concrete, log) show concrete volume (m³), rebar length and weight per diameter (kg), total and kg/m³. Weight = π/4·d²·7850 kg/m³ of the bar type's nominal diameter.
 
 Closing the window removes the temporary isolation and the transparency overrides it made.
 
+## What is read
+- Revit Rebar hosted by the elements (any add-in or manual).
+- [pyRebar](https://github.com/hafsidiq/pyRebar) output: bar sets from the Comments it writes, model lines / wireframe from `PYR_Keys` / `PYR_RebarIds`, formwork surfaces (`PYR_Formwork_Area`). Weight is counted from Revit Rebar only; lines and wireframe give length.
+
 ## Limits
-- Only Revit Rebar hosted by the elements is read (no Area / Path Reinforcement, no fabric).
+- No Area / Path Reinforcement, no fabric.
+- No export, and no temporary rebar from pyRebar input (those stay in pyRebar).
 - Elements in linked models are not inspected.
 - The window works on one model at a time.
 
