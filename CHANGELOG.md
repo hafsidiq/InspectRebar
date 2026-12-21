@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- Formwork m2 from the host properties pyRebar writes (PYR_Formwork_Side / _Soffit / _Total) when no formwork element is found (formwork model not linked).
 - Installer option to turn the update check off (settings.ini); README: code signing policy and privacy policy.
 
 ## [0.1.1] - 2026-12-21

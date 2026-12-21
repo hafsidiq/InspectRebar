@@ -11,7 +11,8 @@ public sealed record BarItem(ElementId Id, int Host, string Set, string Bar, dou
 /// <summary>One pyRebar formwork surface (DirectShape with PYR_HostId / PYR_Formwork_Area).</summary>
 /// <summary>Link: the RevitLinkInstance holding it (pyRebar's "_PYR_Formwork" link), else InvalidElementId.</summary>
 /// <summary>ByContact: found because it touches the host (no PYR_HostId match), not by id.</summary>
-public sealed record FormworkItem(ElementId Id, int Host, string Kind, double AreaM2, ElementId Link, bool ByContact = false);
+/// FromHost: no formwork element found, the m2 pyRebar copied onto the host (PYR_Formwork_Side / _Soffit); Id is invalid.
+public sealed record FormworkItem(ElementId Id, int Host, string Kind, double AreaM2, ElementId Link, bool ByContact = false, bool FromHost = false);
 
 /// <summary>The inspected hosts, their rebar (Revit Rebar + pyRebar output) and pyRebar formwork.</summary>
 public sealed class Inspection
@@ -118,6 +119,9 @@ public sealed class Inspection
         if (Bars.Count == 0) Log.Add("No rebar found: no Revit Rebar hosted by these elements and no pyRebar output (PYR_Keys / PYR_RebarIds).");
         if (Bars.Any(b => b.Kg == 0 && b.LengthM > 0))
             Log.Add("Some lines / wireframe have no diameter in their key: their length is listed, their weight is 0.");
+        var fromHost = Formwork.Where(f => f.FromHost).Select(f => f.Host).Distinct().Count();
+        if (fromHost > 0)
+            Log.Add($"Formwork of {fromHost} element(s) read from the host properties (PYR_Formwork_Side / _Soffit): no formwork elements in this model or loaded links, so nothing to show in 3D.");
         var byContact = Formwork.Where(f => f.ByContact).Select(f => f.Host).Distinct().Count();
         if (byContact > 0)
             Log.Add($"Formwork of {byContact} element(s) found by contact (no PYR_HostId match): elements touching the concrete faces; "
@@ -248,6 +252,17 @@ public sealed class Inspection
         var missing = Enumerable.Range(0, Hosts.Count).Where(i => Formwork.All(f => f.Host != i)).ToList();
         if (missing.Count > 0)
             Formwork.AddRange(FormworkContact.Find(doc, missing.Select(i => (i, doc.GetElement(Hosts[i]))).ToList()));
+
+        // still none (formwork model not linked / not loaded): the m2 pyRebar wrote on the host
+        foreach (var i in Enumerable.Range(0, Hosts.Count).Where(i => Formwork.All(f => f.Host != i)))
+        {
+            var host = doc.GetElement(Hosts[i]);
+            double Get(string n) => host.LookupParameter(n) is { HasValue: true } p && p.StorageType == StorageType.Double ? p.AsDouble() : 0;
+            double side = Get("PYR_Formwork_Side"), soffit = Get("PYR_Formwork_Soffit"), total = Get("PYR_Formwork_Total");
+            if (side + soffit <= 0 && total > 0) side = total;
+            if (side > 0) Formwork.Add(new FormworkItem(ElementId.InvalidElementId, i, "Sisi", side, ElementId.InvalidElementId, FromHost: true));
+            if (soffit > 0) Formwork.Add(new FormworkItem(ElementId.InvalidElementId, i, "Soffit", soffit, ElementId.InvalidElementId, FromHost: true));
+        }
     }
 
     private static string Name(Element e)
