@@ -84,4 +84,25 @@ public class RulesTests
     [InlineData("T: D13@100 | L: D13@150", "hoop", 13)]
     [InlineData(null, "hoop", 0)]
     public void TransverseDiameter(string? spec, string role, double d) => Assert.Equal(d, Rules.TransverseDiameter(spec, role));
+
+    [Fact]
+    public void ClipToBoxCases()
+    {
+        (double, double, double) lo = (0, 0, 0), hi = (1, 1, 1);
+        Assert.Null(Rules.ClipToBox((2, 2, 2), (3, 3, 3), lo, hi));                         // outside
+        Assert.Equal(((0.2, 0.5, 0.5), (0.8, 0.5, 0.5)), Rules.ClipToBox((0.2, 0.5, 0.5), (0.8, 0.5, 0.5), lo, hi)); // inside
+        var one = Rules.ClipToBox((0.5, 0.5, -1), (0.5, 0.5, 0.5), lo, hi)!.Value;           // enters through the bottom
+        Assert.Equal(0, one.A.Z, 9); Assert.Equal(0.5, one.B.Z, 9);
+        var two = Rules.ClipToBox((-1, 0.5, 0.5), (2, 0.5, 0.5), lo, hi)!.Value;             // through both sides
+        Assert.Equal(0, two.A.X, 9); Assert.Equal(1, two.B.X, 9);
+    }
+
+    [Fact]
+    public void ClipAboveCases()
+    {
+        Assert.Null(Rules.ClipAbove((0, 0, 0), (0, 0, 1), 2));
+        Assert.Equal(((0, 0, 3.0), (0, 0, 4.0)), Rules.ClipAbove((0, 0, 3), (0, 0, 4), 2));
+        var c = Rules.ClipAbove((0, 0, 0), (0, 0, 4), 2)!.Value;
+        Assert.Equal(2, c.A.Z, 9); Assert.Equal(4, c.B.Z, 9);
+    }
 }

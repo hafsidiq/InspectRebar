@@ -26,6 +26,8 @@ Closing the window removes the temporary isolation and the transparency override
 - Revit Rebar hosted by the elements (any add-in or manual).
 - [pyRebar](https://github.com/hafsidiq/pyRebar) output: bar sets from the Comments it writes, model lines / wireframe from `PYR_Keys` / `PYR_RebarIds`, formwork surfaces (`PYR_Formwork_Area`). Weight is counted from Revit Rebar only; lines and wireframe give length.
 
+- Bars of neighbour elements that reach into the selected elements (stek of the column below, dowels, anchors) are shown in 'Dari ...' sets, cut to the element. They are not counted: their weight belongs to their own element.
+
 ## Limits
 - No Area / Path Reinforcement, no fabric.
 - No export, and no temporary rebar from pyRebar input (those stay in pyRebar).

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Autodesk.Revit.DB;
@@ -6,7 +7,9 @@ using Autodesk.Revit.DB.Structure;
 namespace InspectRebar.Core;
 
 /// <summary>One bar element: Revit Rebar, or a pyRebar model line / wireframe (no diameter: kg 0).</summary>
-public sealed record BarItem(ElementId Id, int Host, string Set, string Bar, double LengthM, double Kg, double DiameterMm = 0);
+/// <summary>Clip: for a bar of a neighbour element, the box (model feet) its drawn part is cut to; null = whole bar.</summary>
+public sealed record BarItem(ElementId Id, int Host, string Set, string Bar, double LengthM, double Kg, double DiameterMm = 0,
+    (XYZ Min, XYZ Max)? Clip = null);
 
 /// <summary>One pyRebar formwork surface (DirectShape with PYR_HostId / PYR_Formwork_Area).</summary>
 /// <summary>Link: the RevitLinkInstance holding it (pyRebar's "_PYR_Formwork" link), else InvalidElementId.</summary>
@@ -35,7 +38,10 @@ public sealed class Inspection
     public List<string> Sets { get; private set; } = new();
     public List<string> Log { get; } = new();
 
-    public List<ElementId> Rebar => Bars.Select(b => b.Id).ToList();
+    /// <summary>Bars of neighbour elements reaching into the hosts: shown only, never counted (kg 0).</summary>
+    public List<BarItem> Neighbour { get; } = new();
+    public List<BarItem> Drawn => Bars.Concat(Neighbour).ToList();
+    public List<ElementId> Rebar => Drawn.Select(b => b.Id).ToList();
     public double VolumeM3 => HostVolumes.Sum();
     public double Kg => Bars.Sum(b => b.Kg);
     public double FormworkM2 => Formwork.Sum(f => f.AreaM2);
@@ -71,14 +77,15 @@ public sealed class Inspection
     /// <summary>Bars shown / hidden for the ticked sets.</summary>
     public (List<BarItem> Shown, List<BarItem> Off) SplitBars(InspectSettings s)
     {
-        var shown = Bars.Where(b => s.SetShown(b.Set)).ToList();
-        return (shown, Bars.Where(b => !s.SetShown(b.Set)).ToList());
+        var all = Drawn;
+        return (all.Where(b => s.SetShown(b.Set)).ToList(), all.Where(b => !s.SetShown(b.Set)).ToList());
     }
 
     /// <summary>Re-read rebar, pyRebar output and formwork (after the model changed).</summary>
     public void Refresh(Document doc)
     {
         Bars.Clear();
+        Neighbour.Clear();
         Formwork.Clear();
         HostNames.Clear();
         HostVolumes.Clear();
@@ -105,7 +112,8 @@ public sealed class Inspection
             Bars.AddRange(official is null ? mine : Rules.MatchOfficial(mine, official, i));
         }
         ReadFormwork(doc, index);
-        Sets = BarSets.Order(Bars.Select(b => b.Set));
+        ReadNeighbours(doc, seen);
+        Sets = BarSets.Order(Bars.Select(b => b.Set)).Concat(BarSets.Order(Neighbour.Select(b => b.Set))).ToList();
         for (var i = 0; i < Hosts.Count; i++)
         {
             var mine = Bars.Where(b => b.Host == i).ToList();
@@ -192,6 +200,69 @@ public sealed class Inspection
         return new BarItem(id, host, BarSets.SetOf(comment), d0 > 0 ? $"D{d0:0}" : "-", len, d0 > 0 ? Rules.KgPerM(d0) * len : 0, d0);
     }
 
+    private const double Mm = 1 / 304.8;
+    private static readonly HashSet<string> OwnSets = new() { "hoop", "tie", "spiral", "side_tie", "hanger", "coupler", "other" };
+
+    /// <summary>The bars of neighbour concrete elements that reach into each host (stek / lap of the column below,
+    /// footing dowels, beam anchors, slab bars...): only their part inside the host box (a column host also shows
+    /// 1000 mm of the column below, as pyRebar's Inspect Element). Stirrups / ties stay out. Shown, never counted.</summary>
+    private void ReadNeighbours(Document doc, HashSet<long> own)
+    {
+        var hostIds = Hosts.Select(h => h.Value).ToHashSet();
+        var taken = new HashSet<long>(own);
+        var notGenerated = new List<string>();
+        var cats = new ElementMulticategoryFilter(HostCategories.Select(c => new ElementId(c)).ToList());
+        for (var i = 0; i < Hosts.Count; i++)
+        {
+            var host = doc.GetElement(Hosts[i]);
+            var hb = host.get_BoundingBox(null);
+            if (hb is null) continue;
+            var isColumn = host.Category?.BuiltInCategory == BuiltInCategory.OST_StructuralColumns;
+            var near = new FilteredElementCollector(doc).WherePasses(cats).WhereElementIsNotElementType()
+                .WherePasses(new BoundingBoxIntersectsFilter(new Outline(hb.Min - new XYZ(50, 50, 50) * Mm, hb.Max + new XYZ(50, 50, 50) * Mm)));
+            foreach (var nb in near)
+            {
+                if (hostIds.Contains(nb.Id.Value) || nb.get_BoundingBox(null) is not { } nbb) continue;
+                var below = isColumn && nb.Category?.BuiltInCategory == BuiltInCategory.OST_StructuralColumns && nbb.Max.Z <= hb.Min.Z + 600 * Mm;
+                var min = hb.Min - new XYZ(10, 10, below ? 1000 : 10) * Mm;
+                var max = hb.Max + new XYZ(10, 10, 10) * Mm;
+                var set = below ? "from:column_below" : "from:" + BarSets.SourceOf(nb.Category?.BuiltInCategory);
+                var ids = new List<ElementId>();
+                if (RebarHostData.GetRebarHostData(nb) is { } data) ids.AddRange(data.GetRebarsInHost().Select(r => r.Id));
+                ids.AddRange(PyRebarIds(nb).Select(v => new ElementId(v)));
+                if (ids.Count == 0)
+                {
+                    if (below) notGenerated.Add(Name(nb));
+                    continue;
+                }
+                foreach (var id in ids)
+                {
+                    if (taken.Contains(id.Value) || Bar(doc, id, i, nb) is not { } bar || OwnSets.Contains(bar.Set)) continue;
+                    if (doc.GetElement(id) is not { } e) continue;
+                    double inside = 0;
+                    foreach (var c in Curves(e))
+                    {
+                        var pts = c.Tessellate();
+                        for (var k = 1; k < pts.Count; k++)
+                        {
+                            if (Rules.ClipToBox(T(pts[k - 1]), T(pts[k]), T(min), T(max)) is { } part)
+                                inside += Math.Sqrt(Math.Pow(part.B.X - part.A.X, 2) + Math.Pow(part.B.Y - part.A.Y, 2) + Math.Pow(part.B.Z - part.A.Z, 2));
+                        }
+                    }
+                    if (inside < 10 * Mm) continue;
+                    taken.Add(id.Value);
+                    Neighbour.Add(bar with { Set = set, Kg = 0, LengthM = inside * 0.3048, Clip = (min, max) });
+                }
+            }
+        }
+        if (Neighbour.Count > 0)
+            Log.Add($"{Neighbour.Count} bar element(s) of neighbour elements reach into the selection (sets 'Dari ...'): shown only, not counted.");
+        foreach (var n in notGenerated.Distinct())
+            Log.Add($"Kolom bawah {n} belum di-generate: tulangan masuknya tidak ditampilkan.");
+    }
+
+    private static (double X, double Y, double Z) T(XYZ p) => (p.X, p.Y, p.Z);
+
     /// <summary>Bar diameter (mm) in a pyRebar key: the "D22" part, or 0.</summary>
     public static double Diameter(string? key)
     {
@@ -206,6 +277,12 @@ public sealed class Inspection
     {
         var out_ = new List<Curve>();
         if (e is CurveElement ce) { out_.Add(ce.GeometryCurve); return out_; }
+        if (e is Rebar rb)
+        {
+            for (var i = 0; i < rb.NumberOfBarPositions; i++)
+                    out_.AddRange(rb.GetTransformedCenterlineCurves(false, false, false, MultiplanarOption.IncludeOnlyPlanarCurves, i));
+            return out_;
+        }
         var geo = e.get_Geometry(new Options { DetailLevel = ViewDetailLevel.Fine });
         if (geo is not null) Collect(geo, out_);
         return out_;

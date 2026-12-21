@@ -22,8 +22,16 @@ public static class TempSolids
             var r = bar.DiameterMm / 2 / 304.8;
             var geo = new List<GeometryObject>();
             foreach (var c in Inspection.Curves(e))
-                foreach (var (a, b) in Pieces(c))
+                foreach (var (a0, b0) in Pieces(c))
+                {
+                    var (a, b) = (a0, b0);
+                    if (bar.Clip is { } box)   // a neighbour's bar: only its part inside the host
+                    {
+                        if (Rules.ClipToBox((a.X, a.Y, a.Z), (b.X, b.Y, b.Z), (box.Min.X, box.Min.Y, box.Min.Z), (box.Max.X, box.Max.Y, box.Max.Z)) is not { } part) continue;
+                        (a, b) = (new XYZ(part.A.X, part.A.Y, part.A.Z), new XYZ(part.B.X, part.B.Y, part.B.Z));
+                    }
                     if (Cylinder(a, b, r) is { } s) geo.Add(s);
+                }
             if (geo.Count == 0) continue;
             try
             {

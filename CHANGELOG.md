@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+- Bars of neighbour elements reaching into the selection (stek / lap of the column below, footing dowels, beam anchors, slab bars): sets 'Dari kolom bawah', 'Dari balok', 'Dari pelat'... cut to the host (column hosts show 1000 mm of the column below, as pyRebar). Shown only, never counted.
+
 ## [0.1.2] - 2026-12-21
 
 ### Added

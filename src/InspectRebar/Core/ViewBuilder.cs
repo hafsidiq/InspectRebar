@@ -23,7 +23,7 @@ public static class ViewBuilder
             view.Name = name;
         }
         if (view.ViewTemplateId != ElementId.InvalidElementId) view.ViewTemplateId = ElementId.InvalidElementId;
-        var box = SectionBox(doc, ins.Hosts);
+        var box = SectionBox(doc, ins.Hosts, ins.Neighbour.Where(b => b.Set == "from:column_below" && b.Clip is not null).Select(b => b.Clip!.Value));
         if (box is not null)
         {
             view.IsSectionBoxActive = true;
@@ -33,7 +33,7 @@ public static class ViewBuilder
     }
 
     /// <summary>Box around all hosts plus <see cref="Rules.BoxMarginFt"/>.</summary>
-    public static BoundingBoxXYZ? SectionBox(Document doc, IEnumerable<ElementId> hosts)
+    public static BoundingBoxXYZ? SectionBox(Document doc, IEnumerable<ElementId> hosts, IEnumerable<(XYZ Min, XYZ Max)>? extra = null)
     {
         XYZ? lo = null, hi = null;
         foreach (var id in hosts)
@@ -44,6 +44,11 @@ public static class ViewBuilder
             hi = hi is null ? bb.Max : new XYZ(Math.Max(hi.X, bb.Max.X), Math.Max(hi.Y, bb.Max.Y), Math.Max(hi.Z, bb.Max.Z));
         }
         if (lo is null || hi is null) return null;
+        foreach (var (mn, mx) in extra ?? Enumerable.Empty<(XYZ, XYZ)>())   // the column below shown under a column host
+        {
+            lo = new XYZ(Math.Min(lo.X, mn.X), Math.Min(lo.Y, mn.Y), Math.Min(lo.Z, mn.Z));
+            hi = new XYZ(Math.Max(hi.X, mx.X), Math.Max(hi.Y, mx.Y), Math.Max(hi.Z, mx.Z));
+        }
         var m = Rules.BoxMarginFt;
         return new BoundingBoxXYZ { Min = new XYZ(lo.X - m, lo.Y - m, lo.Z - m), Max = new XYZ(hi.X + m, hi.Y + m, hi.Z + m) };
     }

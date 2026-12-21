@@ -19,6 +19,21 @@ public static class BarSets
         ("main", "Tulangan utama"), ("dowel", "Dowel"), ("hoop", "Sengkang"), ("tie", "Ties"), ("top", "Balok atas"),
         ("bottom", "Balok bawah"), ("side", "Balok samping"), ("hanger", "Hanger"), ("side_tie", "Ties samping"),
         ("spiral", "Spiral"), ("coupler", "Coupler"), ("hcs", "Stek HCS"), (Other, "Lainnya"),
+        ("from:column_below", "Dari kolom bawah"), ("from:column", "Dari kolom"), ("from:beam", "Dari balok"),
+        ("from:slab", "Dari pelat"), ("from:footing", "Dari pondasi"), ("from:wall", "Dari dinding"),
+        ("from:stair", "Dari tangga"), ("from:other", "Dari elemen lain"),
+    };
+
+    /// <summary>Source name of a neighbour element's category, for its "from:" set.</summary>
+    public static string SourceOf(Autodesk.Revit.DB.BuiltInCategory? c) => c switch
+    {
+        Autodesk.Revit.DB.BuiltInCategory.OST_StructuralColumns => "column",
+        Autodesk.Revit.DB.BuiltInCategory.OST_StructuralFraming => "beam",
+        Autodesk.Revit.DB.BuiltInCategory.OST_Floors => "slab",
+        Autodesk.Revit.DB.BuiltInCategory.OST_StructuralFoundation => "footing",
+        Autodesk.Revit.DB.BuiltInCategory.OST_Walls => "wall",
+        Autodesk.Revit.DB.BuiltInCategory.OST_Stairs or Autodesk.Revit.DB.BuiltInCategory.OST_Ramps => "stair",
+        _ => "other",
     };
 
     private static readonly Dictionary<string, string> SetLabels = new()
@@ -87,7 +102,8 @@ public static class BarSets
         Roles.FirstOrDefault(r => r.Name == set).Label ?? (SetLabels.TryGetValue(set, out var l) ? l : set);
 
     public static (byte R, byte G, byte B) Color(string set, int order) =>
-        Colors.TryGetValue(set, out var c) ? c : Spare[order % Spare.Length];
+        set.StartsWith("from:") ? ((byte)255, (byte)213, (byte)0)   // pyRebar ROLE_COLORS["below"]
+        : Colors.TryGetValue(set, out var c) ? c : Spare[order % Spare.Length];
 
     /// <summary>Sets in legend order: roles first in their order, then element sets by name.</summary>
     public static List<string> Order(IEnumerable<string> sets)

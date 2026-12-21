@@ -24,6 +24,9 @@ public class BarSetsTests
         Assert.Equal("Sengkang", BarSets.Label("hoop"));
         Assert.Equal("Bawah X", BarSets.Label("BX"));
         Assert.Equal("ZZ", BarSets.Label("ZZ"));
+        Assert.Equal("Dari kolom bawah", BarSets.Label("from:column_below"));
+        Assert.Equal("Dari balok", BarSets.Label("from:beam"));
+        Assert.Equal(((byte)255, (byte)213, (byte)0), BarSets.Color("from:slab", 3));
         Assert.Equal(((byte)224, (byte)32, (byte)44), BarSets.Color("hoop", 0));
         Assert.Equal(new[] { "main", "hoop", "BX", "TX" }, BarSets.Order(new[] { "TX", "hoop", "BX", "main", "hoop" }));
     }

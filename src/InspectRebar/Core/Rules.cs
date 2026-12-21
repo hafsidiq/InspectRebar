@@ -98,6 +98,39 @@ public static class Rules
         return out_;
     }
 
+    /// <summary>Part of segment p0-p1 inside the box [min, max] (Liang-Barsky), or null when it misses the box.</summary>
+    public static ((double X, double Y, double Z) A, (double X, double Y, double Z) B)? ClipToBox(
+        (double X, double Y, double Z) p0, (double X, double Y, double Z) p1,
+        (double X, double Y, double Z) min, (double X, double Y, double Z) max)
+    {
+        double t0 = 0, t1 = 1;
+        var d = (X: p1.X - p0.X, Y: p1.Y - p0.Y, Z: p1.Z - p0.Z);
+        bool Edge(double p, double q)
+        {
+            if (Math.Abs(p) < 1e-12) return q >= 0;
+            var r = q / p;
+            if (p < 0) { if (r > t1) return false; if (r > t0) t0 = r; }
+            else { if (r < t0) return false; if (r < t1) t1 = r; }
+            return true;
+        }
+        if (!(Edge(-d.X, p0.X - min.X) && Edge(d.X, max.X - p0.X) && Edge(-d.Y, p0.Y - min.Y) && Edge(d.Y, max.Y - p0.Y)
+              && Edge(-d.Z, p0.Z - min.Z) && Edge(d.Z, max.Z - p0.Z)) || t1 - t0 < 1e-9)
+            return null;
+        return ((p0.X + t0 * d.X, p0.Y + t0 * d.Y, p0.Z + t0 * d.Z), (p0.X + t1 * d.X, p0.Y + t1 * d.Y, p0.Z + t1 * d.Z));
+    }
+
+    /// <summary>Part of segment p0-p1 at or above height z (pyRebar element_inspect.clip_above), or null.</summary>
+    public static ((double X, double Y, double Z) A, (double X, double Y, double Z) B)? ClipAbove(
+        (double X, double Y, double Z) p0, (double X, double Y, double Z) p1, double z)
+    {
+        if (p0.Z < z && p1.Z < z) return null;
+        if (p0.Z >= z && p1.Z >= z) return (p0, p1);
+        var (low, high) = p0.Z < z ? (p0, p1) : (p1, p0);
+        var t = (z - low.Z) / (high.Z - low.Z);
+        var cut = (low.X + t * (high.X - low.X), low.Y + t * (high.Y - low.Y), z);
+        return p0.Z < z ? (cut, high) : (high, cut);
+    }
+
     /// <summary>Diameter (mm) of a stirrup / tie from pyRebar's PYR_Stirrup_Spec ("D10@100/150 + pengikat silang D8@150"):
     /// ties take the first diameter after "pengikat silang", stirrups the first one; 0 when none.</summary>
     public static double TransverseDiameter(string? spec, string? role)

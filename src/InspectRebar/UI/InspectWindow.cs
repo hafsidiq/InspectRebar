@@ -390,6 +390,9 @@ public sealed class InspectWindow : Window
             .OrderBy(g => ins.Sets.IndexOf(g.Key.Set)).ThenBy(g => g.Key.Bar.Length).ThenBy(g => g.Key.Bar)
             .Select(g => (object)new { Set = BarSets.Label(g.Key.Set), g.Key.Bar, Count = g.Count(b => b.Id != ElementId.InvalidElementId).ToString(C),
                 Length = g.Sum(b => b.LengthM).ToString("N1", C), Kg = g.Sum(b => b.Kg).ToString("N2", C) }).ToList();
+        sets.AddRange(ins.Neighbour.GroupBy(b => (b.Set, b.Bar)).OrderBy(g => ins.Sets.IndexOf(g.Key.Set))
+            .Select(g => (object)new { Set = BarSets.Label(g.Key.Set) + " (tampilan)", g.Key.Bar, Count = g.Count().ToString(C),
+                Length = g.Sum(b => b.LengthM).ToString("N1", C), Kg = "-" }));
         sets.Add(new { Set = "TOTAL", Bar = "", Count = ins.Bars.Count.ToString(C), Length = ins.Bars.Sum(b => b.LengthM).ToString("N1", C), Kg = kg.ToString("N2", C) });
         _perSet.ItemsSource = sets;
 
