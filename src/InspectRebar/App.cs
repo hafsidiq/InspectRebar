@@ -30,7 +30,11 @@ public sealed class App : IExternalApplication
         return Result.Succeeded;
     }
 
-    public Result OnShutdown(UIControlledApplication app) => Result.Succeeded;
+    public Result OnShutdown(UIControlledApplication app)
+    {
+        try { UpdateCheck.RunPending(); } catch (Exception) { }
+        return Result.Succeeded;
+    }
 
     /// <summary>Cube with a bar through it, drawn in code (no image files to ship).</summary>
     private static BitmapSource Icon(int size)

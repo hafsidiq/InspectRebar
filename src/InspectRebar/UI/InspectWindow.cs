@@ -99,7 +99,23 @@ public sealed class InspectWindow : Window
         var footText = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         _status = new TextBlock { Foreground = _theme.Muted, TextWrapping = TextWrapping.Wrap };
         _update = new TextBlock { Foreground = _theme.Accent, Cursor = Cursors.Hand, Visibility = System.Windows.Visibility.Collapsed, TextDecorations = TextDecorations.Underline };
-        _update.MouseLeftButtonUp += (_, _) => Process.Start(new ProcessStartInfo(UpdateCheck.ReleasesPage) { UseShellExecute = true });
+        _update.MouseLeftButtonUp += async (_, _) =>
+        {
+            if (UpdateCheck.Latest is not { } tag || UpdateCheck.Pending is not null) return;
+            _update.Text = $"Downloading {tag}...";
+            try
+            {
+                await UpdateCheck.Download(tag);
+                _update.Text = $"{tag} downloaded - it installs when Revit closes.";
+                _update.TextDecorations = null;
+                _update.Cursor = Cursors.Arrow;
+            }
+            catch (Exception ex)
+            {
+                _update.Text = "Download failed (" + ex.Message + ") - click to open the releases page.";
+                _update.MouseLeftButtonUp += (_, _) => Process.Start(new ProcessStartInfo(UpdateCheck.ReleasesPage) { UseShellExecute = true });
+            }
+        };
         footText.Children.Add(_status);
         footText.Children.Add(_update);
         foot.Children.Add(footText);
@@ -188,7 +204,7 @@ public sealed class InspectWindow : Window
         Loaded += (_, _) =>
         {
             Fill();
-            if (UpdateCheck.Latest is { } tag) { _update.Text = $"Update available: {tag} - download"; _update.Visibility = System.Windows.Visibility.Visible; }
+            if (UpdateCheck.Latest is { } tag) { _update.Text = UpdateCheck.Pending is not null ? $"{tag} downloaded - it installs when Revit closes." : $"Update available: {tag} - click to update"; _update.Visibility = System.Windows.Visibility.Visible; }
             Run();
         };
     }
