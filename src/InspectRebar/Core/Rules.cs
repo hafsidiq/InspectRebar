@@ -98,6 +98,28 @@ public static class Rules
         return out_;
     }
 
+    /// <summary>Make the bars of one host weigh exactly pyRebar's QTO: per diameter, the measured kg of the bars is
+    /// scaled to pyRebar's kg (the split over sets follows the model); a diameter with no bar in the model becomes one
+    /// "other" row; bars of a diameter pyRebar does not list weigh 0. The host total is then pyRebar's total.</summary>
+    public static List<BarItem> MatchOfficial(IReadOnlyList<BarItem> bars, IReadOnlyDictionary<string, double> official, int host)
+    {
+        var out_ = new List<BarItem>();
+        foreach (var g in bars.GroupBy(b => b.Bar))
+        {
+            if (!official.TryGetValue(g.Key, out var kg)) { out_.AddRange(g.Select(b => b with { Kg = 0 })); continue; }
+            var measured = g.Sum(b => b.Kg);
+            var len = g.Sum(b => b.LengthM);
+            out_.AddRange(g.Select(b => b with
+            {
+                Kg = measured > 0 ? b.Kg / measured * kg : len > 0 ? b.LengthM / len * kg : kg / g.Count(),
+            }));
+        }
+        foreach (var p in official)
+            if (!bars.Any(b => b.Bar == p.Key))
+                out_.Add(new BarItem(Autodesk.Revit.DB.ElementId.InvalidElementId, host, BarSets.Other, p.Key, 0, p.Value));
+        return out_;
+    }
+
     /// <summary>Colour (r, g, b) of the n-th bar diameter, in diameter order.</summary>
     public static (byte R, byte G, byte B) BarColor(int index)
     {

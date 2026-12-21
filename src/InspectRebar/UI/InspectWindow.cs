@@ -167,7 +167,7 @@ public sealed class InspectWindow : Window
         // tables
         var tabs = new TabControl { Background = _theme.Panel, BorderBrush = _theme.Border };
         _perElement = Table(("Element", "Name", false), ("Concrete (m³)", "Volume", true), ("Formwork (m²)", "Form", true),
-            ("Rebar (kg)", "Kg", true), ("kg/m³", "Ratio", true), ("m²/m³", "FormRatio", true));
+            ("Rebar (kg)", "Kg", true), ("kg/m³", "Ratio", true), ("m²/m³", "FormRatio", true), ("Weight from", "Source", false));
         _perSet = Table(("Bar set", "Set", false), ("Bar", "Bar", false), ("Count", "Count", true), ("Length (m)", "Length", true), ("Weight (kg)", "Kg", true));
         _perBar = Table(("Bar", "Bar", false), ("Count", "Count", true), ("Length (m)", "Length", true), ("Weight (kg)", "Kg", true), ("Share", "Share", true));
         _perForm = Table(("Element", "Name", false), ("Concrete (m³)", "Volume", true), ("Sides (m²)", "Side", true),
@@ -362,23 +362,24 @@ public sealed class InspectWindow : Window
         {
             double v = ins.HostVolumes[i], k = ins.Bars.Where(b => b.Host == i).Sum(b => b.Kg), f = ins.Formwork.Where(x => x.Host == i).Sum(x => x.AreaM2);
             rows.Add(new { Name = ins.HostNames[i], Volume = v.ToString("0.00", C), Form = f.ToString("0.00", C), Kg = k.ToString("N2", C),
-                Ratio = (v > 0 ? k / v : 0).ToString("0.00", C), FormRatio = (v > 0 ? f / v : 0).ToString("0.00", C) });
+                Ratio = (v > 0 ? k / v : 0).ToString("0.00", C), FormRatio = (v > 0 ? f / v : 0).ToString("0.00", C),
+                Source = ins.HostOfficial[i] ? "pyRebar QTO" : "model" });
         }
         rows.Add(new { Name = "TOTAL", Volume = vol.ToString("0.00", C), Form = m2.ToString("0.00", C), Kg = kg.ToString("N2", C),
-            Ratio = (vol > 0 ? kg / vol : 0).ToString("0.00", C), FormRatio = (vol > 0 ? m2 / vol : 0).ToString("0.00", C) });
+            Ratio = (vol > 0 ? kg / vol : 0).ToString("0.00", C), FormRatio = (vol > 0 ? m2 / vol : 0).ToString("0.00", C), Source = "" });
         _perElement.ItemsSource = rows;
 
         // per set
         var sets = ins.Bars.GroupBy(b => (b.Set, b.Bar))
             .OrderBy(g => ins.Sets.IndexOf(g.Key.Set)).ThenBy(g => g.Key.Bar.Length).ThenBy(g => g.Key.Bar)
-            .Select(g => (object)new { Set = BarSets.Label(g.Key.Set), g.Key.Bar, Count = g.Count().ToString(C),
+            .Select(g => (object)new { Set = BarSets.Label(g.Key.Set), g.Key.Bar, Count = g.Count(b => b.Id != ElementId.InvalidElementId).ToString(C),
                 Length = g.Sum(b => b.LengthM).ToString("N1", C), Kg = g.Sum(b => b.Kg).ToString("N2", C) }).ToList();
         sets.Add(new { Set = "TOTAL", Bar = "", Count = ins.Bars.Count.ToString(C), Length = ins.Bars.Sum(b => b.LengthM).ToString("N1", C), Kg = kg.ToString("N2", C) });
         _perSet.ItemsSource = sets;
 
         // per diameter
         var bars = ins.Bars.GroupBy(b => b.Bar).OrderBy(g => g.Key == "-" ? 1 : 0).ThenBy(g => g.Key.Length).ThenBy(g => g.Key)
-            .Select(g => (object)new { Bar = g.Key == "-" ? "lines / wireframe" : g.Key, Count = g.Count().ToString(C),
+            .Select(g => (object)new { Bar = g.Key == "-" ? "lines / wireframe" : g.Key, Count = g.Count(b => b.Id != ElementId.InvalidElementId).ToString(C),
                 Length = g.Sum(b => b.LengthM).ToString("N1", C), Kg = g.Sum(b => b.Kg).ToString("N2", C),
                 Share = (kg > 0 ? g.Sum(b => b.Kg) / kg : 0).ToString("P0", C) }).ToList();
         bars.Add(new { Bar = "TOTAL", Count = ins.Bars.Count.ToString(C), Length = ins.Bars.Sum(b => b.LengthM).ToString("N1", C), Kg = kg.ToString("N2", C), Share = kg > 0 ? "100 %" : "" });
