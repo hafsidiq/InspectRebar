@@ -98,6 +98,18 @@ public static class Rules
         return out_;
     }
 
+    /// <summary>Diameter (mm) of a stirrup / tie from pyRebar's PYR_Stirrup_Spec ("D10@100/150 + pengikat silang D8@150"):
+    /// ties take the first diameter after "pengikat silang", stirrups the first one; 0 when none.</summary>
+    public static double TransverseDiameter(string? spec, string? role)
+    {
+        if (string.IsNullOrWhiteSpace(spec)) return 0;
+        var text = spec!;
+        var cut = text.IndexOf("pengikat silang", StringComparison.OrdinalIgnoreCase);
+        if ((role ?? "").StartsWith("tie") && cut >= 0) text = text.Substring(cut);
+        var m = System.Text.RegularExpressions.Regex.Match(text, @"[DdØø]\s*(\d+(?:\.\d+)?)");
+        return m.Success ? double.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture) : 0;
+    }
+
     /// <summary>Make the bars of one host weigh exactly pyRebar's QTO: per diameter, the measured kg of the bars is
     /// scaled to pyRebar's kg (the split over sets follows the model); a diameter with no bar in the model becomes one
     /// "other" row; bars of a diameter pyRebar does not list weigh 0. The host total is then pyRebar's total.</summary>

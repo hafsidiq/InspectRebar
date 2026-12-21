@@ -97,7 +97,7 @@ public sealed class Inspection
             ids.AddRange(PyRebarIds(host).Select(v => new ElementId(v)));
             var mine = new List<BarItem>();
             foreach (var id in ids)
-                if (seen.Add(id.Value) && Bar(doc, id, i) is { } bar)
+                if (seen.Add(id.Value) && Bar(doc, id, i, host) is { } bar)
                     mine.Add(bar);
             var official = Official(host);
             HostOfficial.Add(official is not null);
@@ -167,7 +167,7 @@ public sealed class Inspection
             if (long.TryParse(part.Trim(), out var id)) yield return id;
     }
 
-    private static BarItem? Bar(Document doc, ElementId id, int host)
+    private static BarItem? Bar(Document doc, ElementId id, int host, Element hostElement)
     {
         var e = doc.GetElement(id);
         if (e is null) return null;
@@ -182,6 +182,8 @@ public sealed class Inspection
         }
         // pyRebar lines / wireframe: bar centre lines; the diameter is in the key ("footing:BX:D22:2490")
         var d0 = Diameter(BarSets.Part(comment, "key"));
+        if (d0 <= 0)   // stirrups / ties: no diameter in the key, it is in the host's stirrup spec
+            d0 = Rules.TransverseDiameter(hostElement.LookupParameter("PYR_Stirrup_Spec")?.AsString(), BarSets.Part(comment, "role"));
         var len = Curves(e).Sum(c => c.Length) * 0.3048;
         return new BarItem(id, host, BarSets.SetOf(comment), d0 > 0 ? $"D{d0:0}" : "-", len, d0 > 0 ? Rules.KgPerM(d0) * len : 0, d0);
     }

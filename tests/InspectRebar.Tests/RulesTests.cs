@@ -76,4 +76,12 @@ public class RulesTests
     [InlineData(null, false)]
     public void UpdateNewer(string? tag, bool newer) =>
         Assert.Equal(newer, Versions.IsNewer(tag, new System.Version(0, 1, 0)));
+
+    [Theory]
+    [InlineData("D10@100/150 + pengikat silang D8@150 (4x4)", "hoop", 10)]
+    [InlineData("D10@100/150 + pengikat silang D8@150 (4x4)", "tie_h", 8)]
+    [InlineData("D10@150(2)", "hoop", 10)]
+    [InlineData("T: D13@100 | L: D13@150", "hoop", 13)]
+    [InlineData(null, "hoop", 0)]
+    public void TransverseDiameter(string? spec, string role, double d) => Assert.Equal(d, Rules.TransverseDiameter(spec, role));
 }
