@@ -504,7 +504,7 @@ public sealed class InspectWindow : Window
     private Button Button(string text, RoutedEventHandler click, bool accent)
     {
         var b = new Button { Content = text, MinWidth = 90, Padding = new Thickness(12, 4, 12, 4), Margin = new Thickness(6, 0, 0, 0), IsDefault = accent };
-        if (accent) { b.Background = _theme.Accent; b.Foreground = Brushes.White; b.FontWeight = FontWeights.SemiBold; }
+        if (accent) { b.Background = _theme.Accent; b.BorderBrush = _theme.Accent; b.Foreground = Brushes.White; b.FontWeight = FontWeights.SemiBold; }
         b.Click += click;
         return b;
     }
