@@ -4,12 +4,12 @@ using System.Linq;
 using Autodesk.Revit.DB;
 using Autodesk.Revit.DB.Structure;
 
-namespace Inspect3D.Core;
+namespace InspectRebar.Core;
 
-/// <summary>Everything Inspect 3D changes in a view. Call inside a Transaction.</summary>
+/// <summary>Everything Inspect Rebar changes in a view. Call inside a Transaction.</summary>
 public static class ViewBuilder
 {
-    /// <summary>The user's Inspect 3D view (created once per user), boxed to the hosts.</summary>
+    /// <summary>The user's Inspect Rebar view (created once per user), boxed to the hosts.</summary>
     public static View3D InspectView(Document doc, Inspection ins)
     {
         var name = Rules.ViewName(doc.Application.Username);
@@ -61,20 +61,40 @@ public static class ViewBuilder
         if (view.IsTemporaryHideIsolateActive()) view.DisableTemporaryViewMode(TemporaryViewMode.TemporaryHideIsolate);
         ApplyStyle(view, s);
         var context = ownView && s.ShowSurrounding;
+        var (rebar, rebarOff) = ins.SplitRebar(s);
         if (ownView) SetOthers(doc, view, context ? s.OtherTransparency : 0);
         SetTransparency(doc, view, ins.Hosts, Rules.OverrideLevel(Rules.ConcreteTransparency(s), context));
-        SetTransparency(doc, view, ins.Rebar, Rules.OverrideLevel(s.RebarTransparency, context));
+        var rebarLevel = Rules.OverrideLevel(s.RebarTransparency, context);
+        var solid = s.ColorPerBar ? SolidFill(doc) : ElementId.InvalidElementId;
+        foreach (var id in rebar)
+        {
+            var ogs = new OverrideGraphicSettings();
+            ogs.SetSurfaceTransparency(rebarLevel);
+            if (s.ColorPerBar)
+            {
+                var (r, g, b) = Rules.BarColor(ins.Bars.IndexOf(ins.BarOf[id]));
+                var color = new Color(r, g, b);
+                ogs.SetProjectionLineColor(color);
+                ogs.SetSurfaceForegroundPatternColor(color);
+                ogs.SetSurfaceForegroundPatternId(solid);
+            }
+            view.SetElementOverrides(id, ogs);
+        }
         if (view is View3D v3)
         {
-            foreach (var r in ins.Rebar.Select(doc.GetElement).OfType<Rebar>())
+            foreach (var r in rebar.Select(doc.GetElement).OfType<Rebar>())
                 r.SetUnobscuredInView(v3, s.RebarSolid);
             if (s.RebarSolid) view.DetailLevel = ViewDetailLevel.Fine;   // Revit 2023+: solid rebar = Fine detail
         }
 
-        var ids = ins.Ids;
+        var ids = new Dictionary<Layer, List<long>>
+        {
+            [Layer.Concrete] = ins.Hosts.Select(i => i.Value).ToList(),
+            [Layer.Rebar] = rebar.Select(i => i.Value).ToList(),
+        };
         if (Rules.KeepsModel(s) || !ownView)
         {
-            var gone = Present(doc, Rules.Hidden(s, ids));
+            var gone = Present(doc, Rules.Hidden(s, ids).Concat(rebarOff.Select(i => i.Value)));
             if (gone.Count > 0) view.HideElementsTemporary(gone);
         }
         else
@@ -83,6 +103,10 @@ public static class ViewBuilder
             if (shown.Count > 0) view.IsolateElementsTemporary(shown);
         }
     }
+
+    private static ElementId SolidFill(Document doc) =>
+        new FilteredElementCollector(doc).OfClass(typeof(FillPatternElement)).Cast<FillPatternElement>()
+            .First(f => f.GetFillPattern().IsSolidFill).Id;
 
     /// <summary>Leave the view as it was: no temporary hide / isolate, no overrides by this tool.</summary>
     public static void Clear(Document doc, View view, Inspection ins, bool ownView)

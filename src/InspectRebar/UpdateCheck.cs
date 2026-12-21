@@ -3,14 +3,14 @@ using System.IO;
 using System.Net.Http;
 using System.Text.Json;
 using System.Threading.Tasks;
-using Inspect3D.Core;
+using InspectRebar.Core;
 
-namespace Inspect3D;
+namespace InspectRebar;
 
 /// <summary>Once a day, in the background: is there a newer GitHub release? Never downloads or installs anything.</summary>
 public static class UpdateCheck
 {
-    public const string Repo = "hafsidiq/Inspect3D";
+    public const string Repo = "hafsidiq/InspectRebar";
     public const string ReleasesPage = "https://github.com/" + Repo + "/releases/latest";
     private const string Api = "https://api.github.com/repos/" + Repo + "/releases/latest";
 
@@ -20,7 +20,7 @@ public static class UpdateCheck
     public static Version Current => typeof(UpdateCheck).Assembly.GetName().Version ?? new Version(0, 0);
 
     private static string StateFile => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Inspect3D", "update.json");
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "InspectRebar", "update.json");
 
     public static void Start() => Task.Run(async () =>
     {
@@ -35,7 +35,7 @@ public static class UpdateCheck
         if (state.checkedUtc is null || DateTime.UtcNow - state.checkedUtc.Value > TimeSpan.FromDays(1))
         {
             using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(3) };
-            http.DefaultRequestHeaders.UserAgent.ParseAdd("Inspect3D/" + Current);
+            http.DefaultRequestHeaders.UserAgent.ParseAdd("InspectRebar/" + Current);
             using var doc = JsonDocument.Parse(await http.GetStringAsync(Api));
             tag = doc.RootElement.GetProperty("tag_name").GetString();
             Write(tag);

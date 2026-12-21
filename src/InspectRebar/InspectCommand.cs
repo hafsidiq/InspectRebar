@@ -5,10 +5,10 @@ using Autodesk.Revit.DB;
 using Autodesk.Revit.Exceptions;
 using Autodesk.Revit.UI;
 using Autodesk.Revit.UI.Selection;
-using Inspect3D.Core;
-using Inspect3D.UI;
+using InspectRebar.Core;
+using InspectRebar.UI;
 
-namespace Inspect3D;
+namespace InspectRebar;
 
 /// <summary>Inspect the selected elements (or pick them), then open the window.</summary>
 [Transaction(TransactionMode.Manual)]
@@ -25,7 +25,7 @@ public sealed class InspectCommand : IExternalCommand
             try
             {
                 picked = uidoc.Selection.PickObjects(ObjectType.Element, new HostFilter(doc),
-                        "Inspect 3D: pick columns, beams, floors, walls, foundations or rebar, then Finish")
+                        "Inspect Rebar: pick columns, beams, floors, walls, foundations or rebar, then Finish")
                     .Select(r => doc.GetElement(r)).ToList();
             }
             catch (OperationCanceledException) { return Result.Cancelled; }
@@ -33,14 +33,14 @@ public sealed class InspectCommand : IExternalCommand
         var ins = Inspection.Build(doc, picked!);
         if (ins.Hosts.Count == 0)
         {
-            TaskDialog.Show("Inspect 3D", "No column, beam, floor, wall, foundation or stair in the selection.");
+            TaskDialog.Show("Inspect Rebar", "No column, beam, floor, wall, foundation or stair in the selection.");
             return Result.Cancelled;
         }
         InspectWindow.Show(data.Application, ins);
         return Result.Succeeded;
     }
 
-    private sealed class HostFilter : ISelectionFilter
+    internal sealed class HostFilter : ISelectionFilter
     {
         private readonly Document _doc;
         public HostFilter(Document doc) => _doc = doc;

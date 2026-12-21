@@ -5,11 +5,11 @@ VisualStudioVersion = 17.0.31903.59
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{55B14EB1-1F73-4189-A710-AC135C9E1669}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Inspect3D", "src\Inspect3D\Inspect3D.csproj", "{9C52A2F1-FC6E-4AC1-A966-F5A6BE8BF95E}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "InspectRebar", "src\InspectRebar\InspectRebar.csproj", "{9C52A2F1-FC6E-4AC1-A966-F5A6BE8BF95E}"
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{2C70E1E2-CC8C-430C-94D5-4A52941BC3ED}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Inspect3D.Tests", "tests\Inspect3D.Tests\Inspect3D.Tests.csproj", "{BB3FC7FA-BC18-452D-AB56-DF17D548FB52}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "InspectRebar.Tests", "tests\InspectRebar.Tests\InspectRebar.Tests.csproj", "{BB3FC7FA-BC18-452D-AB56-DF17D548FB52}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution

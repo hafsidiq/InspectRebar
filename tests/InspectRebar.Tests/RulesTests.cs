@@ -1,8 +1,8 @@
 using System.Collections.Generic;
-using Inspect3D.Core;
+using InspectRebar.Core;
 using Xunit;
 
-namespace Inspect3D.Tests;
+namespace InspectRebar.Tests;
 
 public class RulesTests
 {
@@ -34,8 +34,8 @@ public class RulesTests
     [Fact]
     public void ViewNamePerUser()
     {
-        Assert.Equal("Inspect 3D - hafidz", Rules.ViewName(" hafidz "));
-        Assert.Equal("Inspect 3D - user", Rules.ViewName(""));
+        Assert.Equal("Inspect Rebar - hafidz", Rules.ViewName(" hafidz "));
+        Assert.Equal("Inspect Rebar - user", Rules.ViewName(""));
     }
 
     [Fact]

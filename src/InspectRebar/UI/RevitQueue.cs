@@ -2,7 +2,7 @@ using System;
 using System.Collections.Concurrent;
 using Autodesk.Revit.UI;
 
-namespace Inspect3D.UI;
+namespace InspectRebar.UI;
 
 /// <summary>Runs work from the modeless window in Revit's API context (one ExternalEvent, a queue of actions).</summary>
 public sealed class RevitQueue : IExternalEventHandler
@@ -28,5 +28,5 @@ public sealed class RevitQueue : IExternalEventHandler
         }
     }
 
-    public string GetName() => "Inspect 3D";
+    public string GetName() => "Inspect Rebar";
 }

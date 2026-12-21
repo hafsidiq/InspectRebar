@@ -1,17 +1,17 @@
-# Inspect 3D
+# Inspect Rebar
 
 Free Revit add-in (MIT) to look at structural elements and their rebar in 3D. Works with Revit 2025, 2026 and 2027.
 
 ## Install
-1. Download `Inspect3D-Setup-vX.Y.Z.exe` from [Releases](https://github.com/hafsidiq/Inspect3D/releases/latest).
+1. Download `InspectRebar-Setup-vX.Y.Z.exe` from [Releases](https://github.com/hafsidiq/InspectRebar/releases/latest).
 2. Run it. No admin rights are needed. It finds the Revit versions on your computer and ticks them.
 3. Start Revit. The button is on the **Inspect** tab.
 
-Uninstall from Windows Settings → Apps → "Inspect 3D".
+Uninstall from Windows Settings → Apps → "Inspect Rebar".
 
 ## Use
 1. Select columns, beams, floors, walls, foundations or stairs. Selecting a rebar inspects its host. With nothing selected, the tool asks you to pick.
-2. Click **Inspect 3D**. A 3D view `Inspect 3D - <your Revit user name>` opens with a section box around the elements.
+2. Click **Inspect Rebar**. A 3D view `Inspect Rebar - <your Revit user name>` opens with a section box around the elements.
 3. In the window:
    - **Show:** concrete, rebar (Revit Rebar hosted by the elements), surrounding elements.
    - **Transparency (%):** concrete, rebar, others. Concrete is see-through only while rebar is shown too.
@@ -32,8 +32,8 @@ Once a day the add-in asks GitHub for the latest release. When there is a newer 
 ## Build
 ```
 dotnet test -c Release
-dotnet publish src/Inspect3D -c Release -o publish
-iscc /DAppVersion=0.1.0 installer\Inspect3D.iss
+dotnet publish src/InspectRebar -c Release -o publish
+iscc /DAppVersion=0.1.0 installer\InspectRebar.iss
 ```
 Pushing a tag `vX.Y.Z` builds, tests and publishes the installer to GitHub Releases.
 

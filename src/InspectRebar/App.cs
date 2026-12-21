@@ -5,9 +5,9 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Autodesk.Revit.UI;
 
-namespace Inspect3D;
+namespace InspectRebar;
 
-/// <summary>Ribbon tab "Inspect" with the Inspect 3D button; starts the daily update check.</summary>
+/// <summary>Ribbon tab "Inspect" with the Inspect Rebar button; starts the daily update check.</summary>
 public sealed class App : IExternalApplication
 {
     public const string Tab = "Inspect";
@@ -17,7 +17,7 @@ public sealed class App : IExternalApplication
         try { app.CreateRibbonTab(Tab); }
         catch (Autodesk.Revit.Exceptions.ArgumentException) { /* tab already there */ }
         var panel = app.CreateRibbonPanel(Tab, "Inspect");
-        var data = new PushButtonData("Inspect3D", "Inspect\n3D", Assembly.GetExecutingAssembly().Location,
+        var data = new PushButtonData("InspectRebar", "Inspect\nRebar", Assembly.GetExecutingAssembly().Location,
             typeof(InspectCommand).FullName)
         {
             ToolTip = "Isolate the selected elements in a 3D view with a section box, show their concrete and Revit "

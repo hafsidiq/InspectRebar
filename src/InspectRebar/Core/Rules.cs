@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 
-namespace Inspect3D.Core;
+namespace InspectRebar.Core;
 
 /// <summary>Layers the window can show.</summary>
 public enum Layer { Concrete, Rebar, Surrounding }
@@ -16,9 +16,12 @@ public sealed record InspectSettings(
     bool ShowConcrete = true, bool ShowRebar = true, bool ShowSurrounding = true,
     int ConcreteTransparency = 60, int RebarTransparency = 0, int OtherTransparency = 70,
     string Style = "ShadingWithEdges", string Detail = "Fine", Target Target = Target.InspectView,
-    bool RebarSolid = true);
+    bool RebarSolid = true, bool ColorPerBar = true, IReadOnlyCollection<string>? HiddenBars = null)
+{
+    public bool BarShown(string bar) => HiddenBars is null || !HiddenBars.Contains(bar);
+}
 
-/// <summary>Pure rules of Inspect 3D (no Revit types), covered by the tests.</summary>
+/// <summary>Pure rules of Inspect Rebar (no Revit types), covered by the tests.</summary>
 public static class Rules
 {
     /// <summary>Section box margin around the hosts, in feet (300 mm).</summary>
@@ -63,7 +66,7 @@ public static class Rules
 
     /// <summary>Name of the dedicated 3D view of a Revit user.</summary>
     public static string ViewName(string? user) =>
-        "Inspect 3D - " + (string.IsNullOrWhiteSpace(user) ? "user" : user!.Trim());
+        "Inspect Rebar - " + (string.IsNullOrWhiteSpace(user) ? "user" : user!.Trim());
 
     /// <summary>Ids of the ticked layers (isolated in the Inspect view).</summary>
     public static List<long> Visible(InspectSettings s, IReadOnlyDictionary<Layer, List<long>> ids) =>
@@ -93,6 +96,17 @@ public static class Rules
         return out_;
     }
 
+    /// <summary>Colour (r, g, b) of the n-th bar diameter, in diameter order.</summary>
+    public static (byte R, byte G, byte B) BarColor(int index)
+    {
+        var palette = new (byte, byte, byte)[]
+        {
+            (0xE5, 0x39, 0x35), (0xFF, 0xC1, 0x07), (0x29, 0xB6, 0xF6), (0x43, 0xA0, 0x47),
+            (0xFF, 0x98, 0x00), (0xD8, 0x1B, 0x60), (0x7E, 0x57, 0xC2), (0x00, 0x89, 0x7B),
+        };
+        return palette[((index % palette.Length) + palette.Length) % palette.Length];
+    }
+
     /// <summary>Weight per metre of a round bar of diameter d (mm): pi/4 d^2 x 7850.</summary>
     public static double KgPerM(double diameterMm) => Math.PI / 4 * Math.Pow(diameterMm / 1000.0, 2) * SteelDensity;
 
@@ -104,6 +118,12 @@ public static class Rules
 public sealed record BarLine(double DiameterMm, double TotalLengthM);
 
 /// <summary>Take-off of the inspected hosts.</summary>
+/// <summary>One row of the per-element table.</summary>
+public sealed record ElementRow(string Name, double VolumeM3, double Kg, int RebarCount)
+{
+    public double Ratio => VolumeM3 > 0 ? Kg / VolumeM3 : 0;
+}
+
 public sealed record Takeoff(double VolumeM3, IReadOnlyList<(string Bar, double LengthM, double Kg)> PerBar)
 {
     public double TotalKg => PerBar.Sum(r => r.Kg);

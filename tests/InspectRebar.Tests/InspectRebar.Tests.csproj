@@ -21,7 +21,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\Inspect3D\Inspect3D.csproj" />
+    <ProjectReference Include="..\..\src\InspectRebar\InspectRebar.csproj" />
   </ItemGroup>
 
 </Project>

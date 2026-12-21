@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RevitAddIns>
+  <AddIn Type="Application">
+    <Name>Inspect Rebar</Name>
+    <Assembly>InspectRebar\InspectRebar.dll</Assembly>
+    <AddInId>7D3B6A2E-4C1F-4E9A-B0D5-3F2A9C8E1B47</AddInId>
+    <FullClassName>InspectRebar.App</FullClassName>
+    <VendorId>INSPECTREBAR</VendorId>
+    <VendorDescription>Inspect Rebar (free, MIT)</VendorDescription>
+  </AddIn>
+</RevitAddIns>
