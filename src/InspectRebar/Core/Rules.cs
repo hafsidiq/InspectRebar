@@ -17,7 +17,7 @@ public sealed record InspectSettings(
     int ConcreteTransparency = 60, int RebarTransparency = 0, int OtherTransparency = 70,
     string Style = "ShadingWithEdges", string Detail = "Fine", Target Target = Target.InspectView,
     bool RebarSolid = true, bool ColorBySet = true, IReadOnlyCollection<string>? HiddenSets = null,
-    bool ShowFormwork = true, int FormworkTransparency = 0)
+    bool ShowFormwork = true, int FormworkTransparency = 0, bool Solid3D = true)
 {
     public bool SetShown(string set) => HiddenSets is null || !HiddenSets.Contains(set);
 }

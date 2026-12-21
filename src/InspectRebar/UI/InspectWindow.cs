@@ -42,7 +42,7 @@ public sealed class InspectWindow : Window
     private InspectSettings _settings = new();
 
     private readonly TextBlock _title, _subtitle, _status;
-    private readonly CheckBox _concrete, _rebar, _formwork, _surround, _colors, _solid;
+    private readonly CheckBox _concrete, _rebar, _formwork, _surround, _colors, _solid, _solid3d;
     private readonly TextBox _tConcrete, _tRebar, _tFormwork, _tOther;
     private readonly ComboBox _target, _style, _detail;
     private readonly WrapPanel _sets;
@@ -130,6 +130,7 @@ public sealed class InspectWindow : Window
         _style = Combo(display, "Visual style", Rules.Styles, _settings.Style);
         _detail = Combo(display, "Detail level", Rules.Details, _settings.Detail);
         var opts = new StackPanel { Margin = new Thickness(108, 4, 0, 0) };
+        _solid3d = Check(opts, "Solid 3D bars from lines / wireframe (temporary)", _settings.Solid3D);
         _colors = Check(opts, "Color per bar set", _settings.ColorBySet);
         _solid = Check(opts, "Unobscured (solid rebar at Fine)", _settings.RebarSolid);
         display.Children.Add(opts);
@@ -218,7 +219,8 @@ public sealed class InspectWindow : Window
         (string)((ComboBoxItem)_target.SelectedItem).Tag == "active" ? Target.ActiveView : Target.InspectView,
         _solid.IsChecked == true, _colors.IsChecked == true,
         _setChecks.Where(p => p.Value.IsChecked != true).Select(p => p.Key).ToList(),
-        _formwork.IsChecked == true, Rules.ParsePercent(_tFormwork.Text, _settings.FormworkTransparency));
+        _formwork.IsChecked == true, Rules.ParsePercent(_tFormwork.Text, _settings.FormworkTransparency),
+        _solid3d.IsChecked == true);
 
     /// <summary>Open / refresh the view with the current settings.</summary>
     private void Run()

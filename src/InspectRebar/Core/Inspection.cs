@@ -6,10 +6,11 @@ using Autodesk.Revit.DB.Structure;
 namespace InspectRebar.Core;
 
 /// <summary>One bar element: Revit Rebar, or a pyRebar model line / wireframe (no diameter: kg 0).</summary>
-public sealed record BarItem(ElementId Id, int Host, string Set, string Bar, double LengthM, double Kg);
+public sealed record BarItem(ElementId Id, int Host, string Set, string Bar, double LengthM, double Kg, double DiameterMm = 0);
 
 /// <summary>One pyRebar formwork surface (DirectShape with PYR_HostId / PYR_Formwork_Area).</summary>
-public sealed record FormworkItem(ElementId Id, int Host, string Kind, double AreaM2);
+/// <summary>Link: the RevitLinkInstance holding it (pyRebar's "_PYR_Formwork" link), else InvalidElementId.</summary>
+public sealed record FormworkItem(ElementId Id, int Host, string Kind, double AreaM2, ElementId Link);
 
 /// <summary>The inspected hosts, their rebar (Revit Rebar + pyRebar output) and pyRebar formwork.</summary>
 public sealed class Inspection
@@ -46,8 +47,9 @@ public sealed class Inspection
         if (e is null) return null;
         if (IsHost(e)) return e;
         if (e is Rebar r) return doc.GetElement(r.GetHostId());
-        var hid = e.LookupParameter("PYR_HostId")?.AsString();
-        return long.TryParse(hid, out var v) ? doc.GetElement(new ElementId(v)) : null;
+        foreach (var part in (e.LookupParameter("PYR_HostId")?.AsString() ?? "").Split(','))
+            if (long.TryParse(part.Trim(), out var v) && doc.GetElement(new ElementId(v)) is { } h) return h;
+        return null;
     }
 
     public static Inspection Build(Document doc, IEnumerable<Element> picked)
@@ -103,7 +105,9 @@ public sealed class Inspection
         }
         if (Bars.Count == 0) Log.Add("No rebar found: no Revit Rebar hosted by these elements and no pyRebar output (PYR_Keys / PYR_RebarIds).");
         if (Bars.Any(b => b.Kg == 0 && b.LengthM > 0))
-            Log.Add("Model lines / wireframe have no bar diameter: their length is listed, their weight is 0.");
+            Log.Add("Some lines / wireframe have no diameter in their key: their length is listed, their weight is 0.");
+        if (Formwork.Any(f => f.Link != ElementId.InvalidElementId))
+            Log.Add("Formwork read from a linked model: shown / hidden with its link instance.");
         if (Formwork.Count == 0) Log.Add("No pyRebar formwork for these elements (pyRebar: Output -> Formwork).");
     }
 
@@ -143,20 +147,66 @@ public sealed class Inspection
             var m = r.TotalLength * 0.3048;
             return new BarItem(id, host, set, Rules.BarLabel(d), m, Rules.KgPerM(d) * m);
         }
-        double length = 0;
-        if (e is CurveElement ce) length = ce.GeometryCurve.Length * 0.3048;
-        else if (e.get_Parameter(BuiltInParameter.CURVE_ELEM_LENGTH) is { HasValue: true } lp) length = lp.AsDouble() * 0.3048;
-        return new BarItem(id, host, BarSets.SetOf(comment), "-", length, 0);
+        // pyRebar lines / wireframe: bar centre lines; the diameter is in the key ("footing:BX:D22:2490")
+        var d0 = Diameter(BarSets.Part(comment, "key"));
+        var len = Curves(e).Sum(c => c.Length) * 0.3048;
+        return new BarItem(id, host, BarSets.SetOf(comment), d0 > 0 ? $"D{d0:0}" : "-", len, d0 > 0 ? Rules.KgPerM(d0) * len : 0, d0);
     }
 
+    /// <summary>Bar diameter (mm) in a pyRebar key: the "D22" part, or 0.</summary>
+    public static double Diameter(string? key)
+    {
+        foreach (var part in (key ?? "").Split(':'))
+            if (part.Length > 1 && (part[0] == 'D' || part[0] == 'd') && double.TryParse(part.Substring(1), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var d) && d > 3 && d < 80)
+                return d;
+        return 0;
+    }
+
+    /// <summary>The curves of an element (model line, DirectShape wireframe), in model coordinates.</summary>
+    public static List<Curve> Curves(Element e)
+    {
+        var out_ = new List<Curve>();
+        if (e is CurveElement ce) { out_.Add(ce.GeometryCurve); return out_; }
+        var geo = e.get_Geometry(new Options { DetailLevel = ViewDetailLevel.Fine });
+        if (geo is not null) Collect(geo, out_);
+        return out_;
+    }
+
+    private static void Collect(GeometryElement geo, List<Curve> out_)
+    {
+        foreach (var g in geo)
+        {
+            if (g is Curve c) out_.Add(c);
+            else if (g is PolyLine pl)
+            {
+                var pts = pl.GetCoordinates();
+                for (var i = 1; i < pts.Count; i++)
+                    if (pts[i].DistanceTo(pts[i - 1]) > 1e-3) out_.Add(Line.CreateBound(pts[i - 1], pts[i]));
+            }
+            else if (g is GeometryInstance gi) Collect(gi.GetInstanceGeometry(), out_);
+        }
+    }
+
+    /// <summary>pyRebar formwork in this model and in loaded links (pyRebar puts it in a "_PYR_Formwork" link).</summary>
     private void ReadFormwork(Document doc, Dictionary<long, int> index)
     {
-        foreach (var ds in new FilteredElementCollector(doc).OfClass(typeof(DirectShape)))
+        Read(doc, ElementId.InvalidElementId);
+        foreach (RevitLinkInstance link in new FilteredElementCollector(doc).OfClass(typeof(RevitLinkInstance)))
+            if (link.GetLinkDocument() is { } ld) Read(ld, link.Id);
+
+        void Read(Document d, ElementId link)
         {
-            var hid = ds.LookupParameter("PYR_HostId")?.AsString();
-            var area = ds.LookupParameter("PYR_Formwork_Area");
-            if (!long.TryParse(hid, out var h) || !index.TryGetValue(h, out var i) || area is not { HasValue: true }) continue;
-            Formwork.Add(new FormworkItem(ds.Id, i, ds.LookupParameter("PYR_Formwork_Kind")?.AsString() ?? "-", area.AsDouble()));
+            foreach (var ds in new FilteredElementCollector(d).OfClass(typeof(DirectShape)))
+            {
+                var area = ds.LookupParameter("PYR_Formwork_Area");
+                if (area is not { HasValue: true }) continue;
+                foreach (var part in (ds.LookupParameter("PYR_HostId")?.AsString() ?? "").Split(','))
+                    if (long.TryParse(part.Trim(), out var h) && index.TryGetValue(h, out var i))
+                    {
+                        Formwork.Add(new FormworkItem(ds.Id, i, ds.LookupParameter("PYR_Formwork_Kind")?.AsString() ?? "-", area.AsDouble(), link));
+                        break;
+                    }
+            }
         }
     }
 

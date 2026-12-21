@@ -62,16 +62,24 @@ public static class ViewBuilder
         ApplyStyle(view, s);
         var context = ownView && s.ShowSurrounding;
         var (bars, barsOff) = ins.SplitBars(s);
-        var rebar = bars.Select(b => b.Id).ToList();
-        var formwork = ins.Formwork.Select(f => f.Id).ToList();
+        TempSolids.Delete(doc);
+        // pyRebar lines / wireframe -> temporary solid bars (their source lines are hidden while the solids show)
+        var solids = s.Solid3D && s.ShowRebar ? TempSolids.Make(doc, bars.Where(b => doc.GetElement(b.Id) is not Rebar)) : new();
+        var replaced = solids.Select(t => t.Bar.Id.Value).ToHashSet();
+        var drawn = bars.Where(b => !replaced.Contains(b.Id.Value)).Select(b => (b.Id, b))
+            .Concat(solids.Select(t => (t.Id, t.Bar))).ToList();
+        barsOff = barsOff.Concat(bars.Where(b => replaced.Contains(b.Id.Value))).ToList();
+        var rebar = drawn.Select(d => d.Item1).ToList();
+        var formwork = ins.Formwork.Where(f => f.Link == ElementId.InvalidElementId).Select(f => f.Id)
+            .Concat(ins.Formwork.Where(f => f.Link != ElementId.InvalidElementId).Select(f => f.Link).Distinct()).ToList();
         if (ownView) SetOthers(doc, view, context ? s.OtherTransparency : 0);
         SetTransparency(doc, view, ins.Hosts, Rules.OverrideLevel(Rules.ConcreteTransparency(s), context));
         SetTransparency(doc, view, formwork, Rules.OverrideLevel(s.FormworkTransparency, context));
         var rebarLevel = Rules.OverrideLevel(s.RebarTransparency, context);
         var solid = s.ColorBySet ? SolidFill(doc) : ElementId.InvalidElementId;
-        foreach (var bar in bars)
+        foreach (var (id, bar) in drawn)
         {
-            if (doc.GetElement(bar.Id) is null) continue;
+            if (doc.GetElement(id) is null) continue;
             var ogs = new OverrideGraphicSettings();
             ogs.SetSurfaceTransparency(rebarLevel);
             if (s.ColorBySet)
@@ -82,7 +90,7 @@ public static class ViewBuilder
                 ogs.SetSurfaceForegroundPatternColor(color);
                 if (solid != ElementId.InvalidElementId) ogs.SetSurfaceForegroundPatternId(solid);
             }
-            view.SetElementOverrides(bar.Id, ogs);
+            view.SetElementOverrides(id, ogs);
         }
         if (view is View3D v3)
         {
@@ -118,7 +126,8 @@ public static class ViewBuilder
     {
         if (!view.IsValidObject) return;
         if (view.IsTemporaryHideIsolateActive()) view.DisableTemporaryViewMode(TemporaryViewMode.TemporaryHideIsolate);
-        foreach (var id in ins.Hosts.Concat(ins.Rebar).Concat(ins.Formwork.Select(f => f.Id)))
+        TempSolids.Delete(doc);
+        foreach (var id in ins.Hosts.Concat(ins.Rebar).Concat(ins.Formwork.Select(f => f.Link != ElementId.InvalidElementId ? f.Link : f.Id)).Distinct())
             if (doc.GetElement(id) is not null) view.SetElementOverrides(id, new OverrideGraphicSettings());
         if (ownView) SetOthers(doc, view, 0);
     }
