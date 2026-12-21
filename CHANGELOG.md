@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+- Formwork found by contact when no PYR_HostId matches (copied / re-created models, other formwork tools): elements touching the concrete faces, in this model or a loaded link wherever it is placed; PYR_Formwork_Area is used when present.
+
 ## [0.1.0] - 2026-12-21
 
 ### Added

@@ -10,7 +10,8 @@ public sealed record BarItem(ElementId Id, int Host, string Set, string Bar, dou
 
 /// <summary>One pyRebar formwork surface (DirectShape with PYR_HostId / PYR_Formwork_Area).</summary>
 /// <summary>Link: the RevitLinkInstance holding it (pyRebar's "_PYR_Formwork" link), else InvalidElementId.</summary>
-public sealed record FormworkItem(ElementId Id, int Host, string Kind, double AreaM2, ElementId Link);
+/// <summary>ByContact: found because it touches the host (no PYR_HostId match), not by id.</summary>
+public sealed record FormworkItem(ElementId Id, int Host, string Kind, double AreaM2, ElementId Link, bool ByContact = false);
 
 /// <summary>The inspected hosts, their rebar (Revit Rebar + pyRebar output) and pyRebar formwork.</summary>
 public sealed class Inspection
@@ -117,6 +118,10 @@ public sealed class Inspection
         if (Bars.Count == 0) Log.Add("No rebar found: no Revit Rebar hosted by these elements and no pyRebar output (PYR_Keys / PYR_RebarIds).");
         if (Bars.Any(b => b.Kg == 0 && b.LengthM > 0))
             Log.Add("Some lines / wireframe have no diameter in their key: their length is listed, their weight is 0.");
+        var byContact = Formwork.Where(f => f.ByContact).Select(f => f.Host).Distinct().Count();
+        if (byContact > 0)
+            Log.Add($"Formwork of {byContact} element(s) found by contact (no PYR_HostId match): elements touching the concrete faces; "
+                    + "PYR_Formwork_Area is used when present, else the touching area is measured.");
         if (Formwork.Any(f => f.Link != ElementId.InvalidElementId))
             Log.Add("Formwork read from a linked model: shown / hidden with its link instance.");
         if (Formwork.Count == 0) Log.Add("No pyRebar formwork for these elements (pyRebar: Output -> Formwork).");
@@ -236,6 +241,11 @@ public sealed class Inspection
                     }
             }
         }
+
+        // hosts with no formwork by id: the formwork touching them (this model and loaded links)
+        var missing = Enumerable.Range(0, Hosts.Count).Where(i => Formwork.All(f => f.Host != i)).ToList();
+        if (missing.Count > 0)
+            Formwork.AddRange(FormworkContact.Find(doc, missing.Select(i => (i, doc.GetElement(Hosts[i]))).ToList()));
     }
 
     private static string Name(Element e)
